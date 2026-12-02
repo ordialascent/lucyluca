@@ -4,6 +4,10 @@
 // next run continues from the same checkpoint, so any sequence of runs gives the same history.
 //
 //   node sim/run.js [--checkpoint state/checkpoint.bin.gz] [--minutes 240] [--max-epochs N] [--threads 4] [--large-dir dir]
+//                   [--archive-dir dir]
+//
+// With --archive-dir, a copy of the checkpoint is also written there every 65,536 epochs
+// (era-E-epoch-NNNNNNNNN.bin.gz), so any stretch of time can later be replayed from nearby.
 //
 // The world is never reset: without a checkpoint it only starts fresh if no run has happened yet.
 import fs from "node:fs";
@@ -34,6 +38,8 @@ const startedAt = new Date().toISOString();
 const { measureEvery, recordEvery, snapshotEvery } = era.cadence;
 // How often family sizes are written to data/families.jsonl. Recording only: it never touches the world.
 const familyEvery = 1024;
+// How often a checkpoint is archived (with --archive-dir). Also recording only.
+const archiveEvery = 65536;
 
 // ---------- load or start ----------
 let soup;
@@ -66,6 +72,12 @@ function measure() {
     meanSteps: Math.round(c.meanSteps), copyEvents: c.copyEvents, treeSize: soup.tree.size,
     luca: c.luca,
   };
+}
+
+function archive() {
+  fs.mkdirSync(args["archive-dir"], { recursive: true });
+  const name = `era-${state.era}-epoch-${String(soup.epoch).padStart(9, "0")}.bin.gz`;
+  fs.writeFileSync(path.join(args["archive-dir"], name), zlib.gzipSync(encode(soup, { era: state.era, run }), { level: 6 }));
 }
 
 function snapshot() {
@@ -116,6 +128,7 @@ while (!stop) {
   const e = soup.epoch;
   if (e % snapshotEvery === 0) snaps.push(snapshot());
   if (e % familyEvery === 0) families.push(familyCensus(soup));
+  if (args["archive-dir"] && e % archiveEvery === 0) archive();
   if (e % measureEvery !== 0) continue;
   const m = measure();
   let record = e % recordEvery === 0;
