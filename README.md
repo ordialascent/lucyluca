@@ -53,7 +53,9 @@ continues from the latest checkpoint until a milestone fires for the first time 
 budget is spent, whichever comes first. Where a run stops is only a bookmark: the world is
 deterministic, so any sequence of runs gives exactly the same history (a test checks this).
 
-`.github/workflows/run.yml` (started on demand, with a time budget in minutes):
+`.github/workflows/run.yml` keeps the world going on its own: a run that ends on its time
+budget starts the next one, and a milestone pauses the chain until someone starts the next run
+(Actions → Run the soup). Each run:
 
 1. Tests the engine.
 2. Fetches the latest checkpoint from the `state` branch. That branch holds a single commit,
