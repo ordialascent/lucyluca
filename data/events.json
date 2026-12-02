@@ -16,5 +16,14 @@
     "run": 2,
     "epoch": 284544,
     "at": "2026-12-02T17:57:22.957Z"
+  },
+  {
+    "id": "takeover",
+    "title": "Takeover",
+    "text": "Copies make up half the soup and high-order entropy has jumped above 1 bit per byte.",
+    "era": 0,
+    "run": 3,
+    "epoch": 518528,
+    "at": "2026-12-02T19:26:45.259Z"
   }
 ]
