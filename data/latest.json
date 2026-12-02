@@ -1,0 +1,22 @@
+{
+  "run": 1,
+  "era": 0,
+  "eraName": "Random programs",
+  "epoch": 26752,
+  "entropy": 7.7598,
+  "compressedBits": 7.423,
+  "highOrderEntropy": 0.3367,
+  "copiedShare": 0.01068,
+  "families": 87,
+  "dominantShare": 0.00404,
+  "meanSteps": 658,
+  "copyEvents": 3,
+  "treeSize": 32403,
+  "luca": {
+    "born": 0,
+    "gen": 0,
+    "hue": 304,
+    "isOriginal": true,
+    "alive": 1
+  }
+}

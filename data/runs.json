@@ -1,0 +1,44 @@
+[
+  {
+    "run": 1,
+    "era": 0,
+    "startedAt": "2026-12-02T16:46:04.156Z",
+    "epochStart": 0,
+    "epochEnd": 26752,
+    "seconds": 468,
+    "stop": "milestone",
+    "milestones": [
+      "first-family"
+    ],
+    "final": {
+      "epoch": 26752,
+      "run": 1,
+      "entropy": 7.7598,
+      "compressedBits": 7.423,
+      "highOrderEntropy": 0.3367,
+      "copiedShare": 0.01068,
+      "families": 87,
+      "dominantShare": 0.00404,
+      "meanSteps": 658,
+      "copyEvents": 3,
+      "treeSize": 32403,
+      "luca": {
+        "born": 0,
+        "gen": 0,
+        "hue": 304,
+        "isOriginal": true,
+        "alive": 1
+      }
+    },
+    "snapshots": [
+      {
+        "epoch": 0,
+        "file": "snapshots/epoch-000000000.png"
+      },
+      {
+        "epoch": 26752,
+        "file": "snapshots/epoch-000026752.png"
+      }
+    ]
+  }
+]
