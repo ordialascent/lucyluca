@@ -1,7 +1,7 @@
 # LucyLuca
 
-A primordial soup of programs, run one day at a time. We start with random noise and an
-interaction rule, add ingredients slowly, and watch for life to appear, and for LUCA:
+A primordial soup of programs that never resets. We start with random noise and an
+interaction rule, add ingredients slowly to the same world, and watch for life to appear, and for LUCA:
 the last universal common ancestor of everything still alive.
 
 ## Era 0: Random programs
@@ -43,30 +43,41 @@ Each ingredient is added only after the previous era has levelled off.
 | 4 | Membranes | Do closed loops protect what's inside? |
 | 5 | Two molecule roles | Does a genome/enzyme split appear? |
 
-Within an era the rules, parameters and seed are frozen (`eras/era-N.json`).
+Within an era the rules, parameters and seed are frozen (`eras/era-N.json`). A new era
+changes the rules of the world as it is and never starts over.
 
-## The daily run
+## Runs
 
-`.github/workflows/daily.yml` runs once a day at 04:17 UTC (and on demand):
+The world is one continuous run that is never reset. It advances in **runs**: each run
+continues from the latest checkpoint until a milestone fires for the first time or its time
+budget is spent, whichever comes first. Where a run stops is only a bookmark: the world is
+deterministic, so any sequence of runs gives exactly the same history (a test checks this).
+
+`.github/workflows/run.yml` (started on demand, with a time budget in minutes):
 
 1. Tests the engine.
-2. Fetches yesterday's checkpoint from the `state` branch. That branch holds a single commit,
-   replaced every day, so the repository doesn't grow by megabytes daily.
-3. Runs one day: a fixed 4,096 epochs, so every day is reproducible.
-4. Records measurements (`data/metrics.jsonl`), snapshots (`data/snapshots/`), the day
-   summary (`data/days.json`), the day's family trees (`data/trees/`, reduced to the root,
-   LUCA, branch points and tips of each large family) and milestones (`data/events.json`,
-   detected by code against criteria fixed in advance).
-5. Commits the records, saves the checkpoint and deploys the site to GitHub Pages.
+2. Fetches the latest checkpoint from the `state` branch. That branch holds a single commit,
+   replaced after every run, so the repository doesn't grow by megabytes each time.
+3. Runs the soup (`sim/run.js`). It measures every 128 epochs, checks the milestones there,
+   and stops at the first one that fires or when the budget is spent.
+4. Records measurements (`data/metrics.jsonl`, every 4,096 epochs plus each milestone and the
+   end of the run), snapshots (`data/snapshots/`, every 65,536 epochs and at the end of the
+   run), the run summary (`data/runs.json`), the family trees at the end of the run
+   (`data/trees/`, reduced to the root, LUCA, branch points and tips of each large family) and
+   milestones (`data/events.json`, detected by code against criteria fixed in advance).
+5. Commits the records, saves the checkpoint and deploys the site (`.github/workflows/site.yml`,
+   which also runs when the record or the site changes on `main`).
 
-The lab notebook (`data/notebook/day-NNNN.md`) describes each day in plain words.
+The lab notebook (`data/notebook/run-NNNN.md`) describes each run in plain words.
+Every change to the world's rules is listed with its epoch in `data/interventions.json` and
+shown on the site.
 
 **Determinism.** The engine is integer-only with a seeded random generator whose state is
 saved in the checkpoint. The live view on the site continues from the latest checkpoint
-in your browser, using the same code, so it shows exactly what the next daily run will
+in your browser, using the same code, so it shows exactly what the next run will
 compute.
 
-**Speed.** The daily run spreads each epoch's interactions over all CPU cores
+**Speed.** A run spreads each epoch's interactions over all CPU cores
 (`engine/parallel.js`). Pairs never share a program and family-tree updates are still
 applied in a fixed order, so the result is bit-for-bit the same as on one thread
 (`--threads 1`); a test checks this.
@@ -75,7 +86,7 @@ applied in a fixed order, so the result is bit-for-bit the same as on one thread
 
 ```sh
 npm test                       # engine tests
-node sim/run-day.js --epochs 512   # run a short day into ./state and ./data
+node sim/run.js --max-epochs 512   # a short run into ./state and ./data
 npm run serve                  # build _site and serve it at http://localhost:8000
 ```
 
@@ -98,7 +109,7 @@ refuses to report if it does not match. Tracing only watches; it never changes t
 
 - `engine/`: the simulation, shared by Node and the browser (`bff.js`, `checkpoint.js`,
   `origin.js`), plus the Node-only multi-core runner (`parallel.js`, `parallel-worker.js`)
-- `sim/`: the daily runner, origin tracer, PNG writer and site builder
+- `sim/`: the runner, origin tracer, PNG writer and site builder
 - `site/`: the GitHub Pages front end (live view runs in a Web Worker)
 - `eras/`: frozen parameters for each era
 - `data/`: the public record

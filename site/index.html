@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LucyLuca</title>
-<meta name="description" content="A primordial soup of programs, run one day at a time. Watching for life, and for its last universal common ancestor.">
+<meta name="description" content="A primordial soup of programs that never resets. Watching for life, and for its last universal common ancestor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -16,10 +16,10 @@
     <div>
       <p class="eyebrow" id="era-line">Era 0 · Random programs</p>
       <h1>LucyLuca</h1>
-      <p class="lede">32,400 random programs on a grid. Neighbours meet, run together, and can rewrite each other. Nothing here is told to copy itself. We run one day at a time and watch for life to start, and for the last common ancestor of everything alive.</p>
+      <p class="lede">32,400 random programs on a grid. Neighbours meet, run together, and can rewrite each other. Nothing here is told to copy itself. The world is never reset: we keep running it and watch for life to start, and for the last common ancestor of everything alive.</p>
     </div>
     <dl class="facts" id="facts">
-      <div><dt>Day</dt><dd id="f-day">–</dd></div>
+      <div><dt>Run</dt><dd id="f-run">–</dd></div>
       <div><dt>Epoch</dt><dd id="f-epoch">–</dd></div>
       <div><dt>Copies</dt><dd id="f-copied">–</dd></div>
       <div><dt>High-order entropy</dt><dd id="f-hoe">–</dd></div>
@@ -35,9 +35,9 @@
     <div class="live-bar">
       <div class="controls" role="group" aria-label="Live view controls">
         <button id="btn-play" type="button">Pause</button>
-        <button id="btn-reset" type="button">Back to today's checkpoint</button>
+        <button id="btn-reset" type="button">Back to the latest checkpoint</button>
       </div>
-      <p class="live-note" id="live-note">Loading today's checkpoint…</p>
+      <p class="live-note" id="live-note">Loading the latest checkpoint…</p>
     </div>
   </section>
 
@@ -53,7 +53,7 @@
     <div>
       <h2>Milestones</h2>
       <ol class="milestones" id="milestones"></ol>
-      <p class="small">Set before the run started and detected by code, not by judgement.</p>
+      <p class="small">Set before the era started and detected by code, not by judgement. A run stops when one fires.</p>
     </div>
   </section>
 
@@ -69,7 +69,7 @@
     </div>
     <div>
       <h2>Eras</h2>
-      <p class="small">Ingredients are added one at a time, only after the previous era has levelled off. Each change is approved by a person.</p>
+      <p class="small">Ingredients are added one at a time to the same world, only after the previous era has levelled off. Each change is approved by a person.</p>
       <ol class="eras">
         <li class="now"><b>Era 0 · Random programs.</b> Do copiers appear on their own?</li>
         <li><b>Era 1 · Energy.</b> Running a program costs energy, supplied by drifting vents.</li>
@@ -78,6 +78,9 @@
         <li><b>Era 4 · Membranes.</b> Do closed loops protect what's inside?</li>
         <li><b>Era 5 · Two roles.</b> Molecules that store information and molecules that do work.</li>
       </ol>
+      <h2>Changes to the world</h2>
+      <p class="small">Every change to the rules, with the epoch it took effect. They also appear as dashed lines on the charts. Between them, the world has only followed its rules.</p>
+      <ol class="changes" id="changes"></ol>
     </div>
   </section>
 

@@ -87,6 +87,11 @@ figcaption { font: 400 12px var(--mono); color: var(--muted); margin-bottom: 6px
 .eras li { padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; }
 .eras li.now { color: var(--fg); border-color: var(--line); background: var(--panel); }
 .eras b { font-weight: 500; color: var(--fg); }
+.eras + h2 { margin-top: 28px; }
+.changes { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.changes li { padding: 8px 12px; border-left: 2px dashed #c9a2e8; }
+.changes .when { display: block; font: 400 12px var(--mono); color: var(--muted); }
+.changes b { font-weight: 500; }
 
 .foot { border-top: 1px solid var(--line); padding-top: 20px; color: var(--muted); font-size: 13.5px; }
 .foot p { max-width: 80ch; margin: 0; }

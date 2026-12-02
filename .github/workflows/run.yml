@@ -1,12 +1,19 @@
-name: Daily run
+name: Run the soup
 
+# Runs the soup onward from the latest checkpoint until a milestone fires or the time budget
+# is spent, then records the run, saves the checkpoint and deploys the site. Started on demand.
 on:
-  schedule:
-    - cron: "17 4 * * *"   # once a day, 04:17 UTC
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Time budget for the simulation, in minutes (at most 300)"
+        default: "240"
+      max_epochs:
+        description: "Optional: stop after this many epochs"
+        default: ""
 
 concurrency:
-  group: daily-run
+  group: run-the-soup
   cancel-in-progress: false
 
 permissions:
@@ -17,7 +24,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,11 +44,17 @@ jobs:
             git show FETCH_HEAD:checkpoint.bin.gz > state/checkpoint.bin.gz
             echo "Checkpoint fetched: $(du -h state/checkpoint.bin.gz | cut -f1)"
           else
-            echo "No state branch yet; this must be day 1."
+            echo "No state branch yet; this must be the first run."
           fi
 
-      - name: Run one day of the soup
-        run: node sim/run-day.js --checkpoint state/checkpoint.bin.gz
+      - name: Run the soup
+        env:
+          MINUTES: ${{ inputs.minutes }}
+          MAX_EPOCHS: ${{ inputs.max_epochs }}
+        run: |
+          minutes=${MINUTES:-240}
+          if [ "$minutes" -gt 300 ]; then minutes=300; fi
+          node sim/run.js --checkpoint state/checkpoint.bin.gz --minutes "$minutes" ${MAX_EPOCHS:+--max-epochs "$MAX_EPOCHS"}
 
       - name: Save the checkpoint (state branch, single commit, no history)
         run: |
@@ -49,30 +62,17 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           blob=$(git hash-object -w state/checkpoint.bin.gz)
           tree=$(printf "100644 blob %s\tcheckpoint.bin.gz\n" "$blob" | git mktree)
-          commit=$(git commit-tree "$tree" -m "Checkpoint after day $(node -p 'require("./data/state.json").day')")
+          commit=$(git commit-tree "$tree" -m "Checkpoint after run $(node -p 'require("./data/state.json").run')")
           git push -f origin "$commit:refs/heads/state"
 
-      - name: Commit today's records
+      - name: Commit the run's records
         run: |
-          day=$(node -p 'require("./data/state.json").day')
+          run=$(node -p 'require("./data/state.json").run')
           git add data
-          git commit -m "Day $day" || echo "Nothing to commit"
+          git commit -m "Run $run" || echo "Nothing to commit"
           git pull --rebase origin main
           git push origin HEAD:main
 
-      - name: Build the site
-        run: node sim/build-site.js --checkpoint state/checkpoint.bin.gz
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-  deploy:
+  site:
     needs: run
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+    uses: ./.github/workflows/site.yml
