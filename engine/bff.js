@@ -291,6 +291,48 @@ export class Soup {
     return h;
   }
 
+  // A compact picture of the largest families' trees, small enough to store every day.
+  // For each of the `top` largest families (by living members), keep only lineages that hold
+  // at least `frac` of the family: the root, the LUCA, branch points and tips. Chains between
+  // them are spliced out; `gen` still tells how many copy generations each edge spans.
+  // Nodes: [id, parent, born, gen, hue, sub (living descendants incl. itself), live].
+  skeleton({ top = 8, frac = 0.01 } = {}) {
+    const t = this.tree, M = t.size;
+    const live = new Int32Array(M), sub = new Int32Array(M), rootOf = new Int32Array(M);
+    for (let i = 0; i < this.N; i++) live[this.node[i]]++;
+    for (let n = 0; n < M; n++) rootOf[n] = t.parent[n] < 0 ? n : rootOf[t.parent[n]];
+    for (let n = M - 1; n >= 0; n--) { sub[n] += live[n]; if (t.parent[n] >= 0) sub[t.parent[n]] += sub[n]; }
+
+    const roots = [];
+    for (let n = 0; n < M; n++) if (t.parent[n] < 0 && sub[n] >= 2) roots.push(n);
+    roots.sort((a, b) => sub[b] - sub[a] || a - b);
+
+    const families = [];
+    const qk = new Int32Array(M), near = new Int32Array(M);
+    for (const r of roots.slice(0, top)) {
+      const size = sub[r], thr = Math.max(2, Math.ceil(size * frac));
+      // Qualifying nodes (sub >= thr) form a subtree containing r; count qualifying children.
+      let luca = r;
+      for (let n = r + 1; n < M; n++) {
+        if (rootOf[n] !== r || sub[n] < thr) continue;
+        qk[t.parent[n]]++;
+        if (sub[n] === size) luca = n;
+      }
+      const nodes = [];
+      for (let n = r; n < M; n++) {
+        if (rootOf[n] !== r || sub[n] < thr) continue;
+        const p = n === r ? -1 : near[t.parent[n]];
+        if (n === r || n === luca || qk[n] !== 1) {
+          nodes.push([n, p, t.born[n], t.gen[n], Math.round(t.hue[n]), sub[n], live[n]]);
+          near[n] = n;
+        } else near[n] = p;
+      }
+      for (let n = r; n < M; n++) if (rootOf[n] === r) qk[n] = 0;
+      families.push({ root: r, size, luca, lucaBorn: t.born[luca], lucaGen: t.gen[luca], nodes });
+    }
+    return { epoch: this.epoch, N: this.N, families };
+  }
+
   // Per-program family size, used for colouring.
   familySizes() {
     const t = this.tree, M = t.size;
