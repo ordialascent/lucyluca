@@ -65,7 +65,17 @@ jobs:
         run: |
           minutes=${MINUTES:-240}
           if [ "$minutes" -gt 300 ]; then minutes=300; fi
-          node sim/run.js --checkpoint state/checkpoint.bin.gz --minutes "$minutes" ${MAX_EPOCHS:+--max-epochs "$MAX_EPOCHS"}
+          node sim/run.js --checkpoint state/checkpoint.bin.gz --minutes "$minutes" ${MAX_EPOCHS:+--max-epochs "$MAX_EPOCHS"} --archive-dir archive
+
+      - name: Archive checkpoints (release "checkpoints", one every 65,536 epochs)
+        if: hashFiles('archive/*.bin.gz') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/checkpoints" >/dev/null 2>&1 || \
+            gh release create checkpoints --repo "$GITHUB_REPOSITORY" --title "Checkpoints" \
+              --notes "The world's full state every 65,536 epochs, so any stretch of time can be replayed (see sim/render.js). Written by the Run the soup workflow."
+          gh release upload checkpoints archive/*.bin.gz --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Save the checkpoint (state branch, single commit, no history)
         run: |

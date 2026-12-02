@@ -3,12 +3,14 @@
 // Used for chapters on the site: the record keeps a picture only every 65,536 epochs, but the
 // world is deterministic, so any stretch can be replayed and drawn as finely as needed.
 //
-//   node sim/render.js --from 26496 --to 26752 [--every 4] [--no-pictures] [--checkpoint file.bin.gz]
-//                      [--era 0] [--out data/renders] [--threads 4]
+//   node sim/render.js --windows FROM:TO:EVERY[:nopictures],... [--checkpoint file.bin.gz] [--era 0]
+//                      [--out data/renders] [--threads 4]
+//   e.g. --windows 26496:26752:4,0:284544:1024:nopictures
 //
-// Output: <out>/era-E-epochs-FROM-TO-every-N/ with meta.json, families.jsonl and frames/eNNNNNNNNN.png.
-// The replay is checked against every measurement the record holds in that stretch (metrics.jsonl
-// and families.jsonl). If any of them differs, nothing is written.
+// All windows are rendered in one replay. Each goes to <out>/era-E-epochs-FROM-TO-every-N/ with
+// meta.json, families.jsonl and (unless nopictures) frames/eNNNNNNNNN.png.
+// The replay is checked against every measurement the record holds on the way (metrics.jsonl and
+// families.jsonl). If any of them differs, nothing is written.
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -26,13 +28,17 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
 const dataDir = args.data || path.join(ROOT, "data");
 const readLines = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
-const from = Number(args.from), to = Number(args.to), every = Number(args.every || 4);
-const pictures = !args["no-pictures"];
 const eraNo = Number(args.era ?? 0);
-if (!(from >= 0 && to > from && every >= 1)) throw new Error("Need --from < --to and --every >= 1.");
-if (from % every || to % every) throw new Error("--from and --to must be multiples of --every.");
-if (pictures && (to - from) / every > 2048) throw new Error("More than 2,048 pictures; use a larger --every.");
-
+const windows = String(args.windows || "").split(",").filter(Boolean).map((w) => {
+  const [from, to, every, flag] = w.split(":");
+  const win = { from: Number(from), to: Number(to), every: Number(every), pictures: flag !== "nopictures" };
+  if (!(win.from >= 0 && win.to > win.from && win.every >= 1)) throw new Error(`Bad window ${w}: need FROM < TO and EVERY >= 1.`);
+  if (win.from % win.every || win.to % win.every) throw new Error(`Bad window ${w}: FROM and TO must be multiples of EVERY.`);
+  if (win.pictures && (win.to - win.from) / win.every > 2048) throw new Error(`Window ${w} has more than 2,048 pictures; use a larger EVERY.`);
+  return win;
+});
+if (!windows.length) throw new Error("Pass --windows FROM:TO:EVERY[:nopictures],...");
+const from = Math.min(...windows.map((w) => w.from)), to = Math.max(...windows.map((w) => w.to));
 const state = JSON.parse(fs.readFileSync(path.join(dataDir, "state.json"), "utf8"));
 if (to > state.epoch) throw new Error(`The record only reaches epoch ${state.epoch}; cannot render past it.`);
 const era = JSON.parse(fs.readFileSync(path.join(ROOT, "eras", `era-${eraNo}.json`), "utf8"));
@@ -47,7 +53,7 @@ if (args.checkpoint) {
   startedFrom = { seed: era.params.seed, epoch: 0 };
 }
 const parallel = attachParallel(soup, args.threads ? Number(args.threads) : undefined);
-console.log(`Replaying from epoch ${soup.epoch} to ${to} on ${parallel.threads} thread(s); recording every ${every} from ${from}.`);
+console.log(`Replaying from epoch ${soup.epoch} to ${to} on ${parallel.threads} thread(s); ${windows.length} window(s) between epochs ${from} and ${to}.`);
 
 // What the record says inside the stretch, to check the replay against.
 const metrics = new Map(readLines(path.join(dataDir, "metrics.jsonl")).filter((m) => m.epoch >= from && m.epoch <= to).map((m) => [m.epoch, m]));
@@ -69,38 +75,49 @@ function check(e) {
   }
 }
 
-const name = `era-${eraNo}-epochs-${from}-${to}-every-${every}`;
-const tmp = path.join(args.out || path.join(dataDir, "renders"), `.${name}.tmp`);
-fs.rmSync(tmp, { recursive: true, force: true });
-fs.mkdirSync(path.join(tmp, "frames"), { recursive: true });
-const lines = [];
+const outDir = args.out || path.join(dataDir, "renders");
 const rgba = new Uint8ClampedArray(soup.N * 4);
+for (const w of windows) {
+  w.name = `era-${eraNo}-epochs-${w.from}-${w.to}-every-${w.every}`;
+  w.tmp = path.join(outDir, `.${w.name}.tmp`);
+  w.lines = [];
+  fs.rmSync(w.tmp, { recursive: true, force: true });
+  fs.mkdirSync(path.join(w.tmp, "frames"), { recursive: true });
+}
 function record() {
-  lines.push(JSON.stringify(familyCensus(soup)));
-  if (pictures) {
-    paint(soup, rgba, null);
-    fs.writeFileSync(path.join(tmp, "frames", `e${String(soup.epoch).padStart(9, "0")}.png`), encodePNG(rgba, soup.W, soup.H, 1));
+  const e = soup.epoch;
+  let census = null, painted = false;
+  for (const w of windows) {
+    if (e < w.from || e > w.to || e % w.every) continue;
+    census ||= JSON.stringify(familyCensus(soup));
+    w.lines.push(census);
+    if (!w.pictures) continue;
+    if (!painted) { paint(soup, rgba, null); painted = true; }
+    fs.writeFileSync(path.join(w.tmp, "frames", `e${String(e).padStart(9, "0")}.png`), encodePNG(rgba, soup.W, soup.H, 1));
   }
 }
 
 const t0 = Date.now();
 check(soup.epoch);
-if (soup.epoch === from) record();
+record();
 while (soup.epoch < to) {
   soup.step();
-  const e = soup.epoch;
-  check(e);
-  if (e >= from && e % every === 0) record();
-  if (e % 65536 === 0) console.log(`epoch ${e}  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+  check(soup.epoch);
+  record();
+  if (soup.epoch % 65536 === 0) console.log(`epoch ${soup.epoch}  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 }
 await parallel.close();
 
-fs.writeFileSync(path.join(tmp, "families.jsonl"), lines.join("\n") + "\n");
-fs.writeFileSync(path.join(tmp, "meta.json"), JSON.stringify({
-  era: eraNo, from, to, every, pictures, frames: pictures ? lines.length : 0, startedFrom,
-  checkedAgainstRecord: checked, seconds: Math.round((Date.now() - t0) / 1000),
-}, null, 2) + "\n");
-const out = path.join(path.dirname(tmp), name);
-fs.rmSync(out, { recursive: true, force: true });
-fs.renameSync(tmp, out);
-console.log(`Rendered ${lines.length} steps into ${out}. Checked against the record at ${checked.length} epoch(s).`);
+const seconds = Math.round((Date.now() - t0) / 1000);
+for (const w of windows) {
+  fs.writeFileSync(path.join(w.tmp, "families.jsonl"), w.lines.join("\n") + "\n");
+  if (!w.pictures) fs.rmSync(path.join(w.tmp, "frames"), { recursive: true });
+  fs.writeFileSync(path.join(w.tmp, "meta.json"), JSON.stringify({
+    era: eraNo, from: w.from, to: w.to, every: w.every, pictures: w.pictures, frames: w.pictures ? w.lines.length : 0, startedFrom,
+    checkedAgainstRecord: checked.filter((e) => e >= w.from && e <= w.to), seconds,
+  }, null, 2) + "\n");
+  const out = path.join(outDir, w.name);
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.renameSync(w.tmp, out);
+  console.log(`${w.name}: ${w.lines.length} steps, checked against the record at ${checked.filter((e) => e >= w.from && e <= w.to).length} epoch(s).`);
+}

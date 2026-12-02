@@ -107,6 +107,7 @@ function md(src) {
   const flush = () => { if (para.length) { out.push(`<p>${inline(para.join(" "))}</p>`); para = []; } if (list) { out.push(`<ul>${list.map((l) => `<li>${inline(l)}</li>`).join("")}</ul>`); list = null; } };
   for (const line of src.split("\n")) {
     const t = line.trim();
+    if (t.startsWith("<!--")) continue;   // hidden lines, e.g. chapter cuts for the History section
     if (!t) { flush(); continue; }
     const h = t.match(/^(#{1,4})\s+(.*)$/);
     if (h) { flush(); out.push(h[1].length <= 1 ? `<h3>${inline(h[2])}</h3>` : `<h4>${inline(h[2])}</h4>`); continue; }
@@ -142,12 +143,6 @@ async function records() {
     return `<li class="${ev ? "done" : ""}"><span class="dot"></span><span><b>${title}</b>. ${text}<span class="when">${ev ? `Reached at epoch ${fmt(ev.epoch)}, in run ${ev.run}` : "Not yet"}</span></span></li>`;
   }).join("");
 
-  const shots = runs.flatMap((r) => r.snapshots.map((s) => ({ ...s, run: r.run })))
-    .filter((s, i, all) => all.findIndex((t) => t.epoch === s.epoch) === i);
-  $("timeline").innerHTML = shots.length
-    ? shots.map((s) => `<figure><img src="data/${s.file}" alt="The soup at epoch ${s.epoch}" loading="lazy" width="240" height="135"><figcaption>Epoch ${fmt(s.epoch)} · run ${s.run}</figcaption></figure>`).join("")
-    : `<p class="small">Snapshots appear here after the first run.</p>`;
-  const tl = $("timeline"); tl.scrollLeft = tl.scrollWidth;
 
   const entries = await Promise.all(nbIndex.slice(0, 14).map(async (f) => md(await getText(`data/notebook/${f}`))));
   $("notebook").innerHTML = entries.length

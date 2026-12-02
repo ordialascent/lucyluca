@@ -41,6 +41,31 @@
     </div>
   </section>
 
+  <section id="history" class="history" hidden>
+    <div class="history-head">
+      <h2>History</h2>
+      <p class="small">Every stretch of the world so far, in chapters. Milestones are detected by code. Where a chapter starts, and which quiet stretches get skimmed, is chosen by the lab. Pick a chapter or drag along the graph.</p>
+    </div>
+    <div class="bench">
+      <canvas class="world" id="h-world" aria-label="The whole world so far, split into eras. Click to jump."></canvas>
+      <div class="hcards" id="h-cards" role="list" aria-label="Chapters"></div>
+      <canvas class="hsoup" id="h-soup" width="240" height="135" aria-label="The soup at the playhead, from the record"></canvas>
+      <figure class="hpop">
+        <figcaption>Programs in each family, this chapter. Each line has its family's colour in the soup.</figcaption>
+        <canvas id="h-pop" tabindex="0" aria-label="Family sizes over this chapter, with the playhead. Drag, or use the arrow keys."></canvas>
+      </figure>
+      <div class="hbar">
+        <div class="readout" id="h-read"></div>
+        <div class="controls" role="group" aria-label="History controls">
+          <button type="button" id="h-prev">Previous</button>
+          <button type="button" id="h-play">Play</button>
+          <button type="button" id="h-next">Next</button>
+          <button type="button" id="h-now">Now</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="grid2">
     <div>
       <h2>Vital signs</h2>
@@ -57,10 +82,6 @@
     </div>
   </section>
 
-  <section>
-    <h2>Timeline</h2>
-    <div class="timeline" id="timeline" tabindex="0" aria-label="Snapshots of the soup over time"></div>
-  </section>
 
   <section class="grid2">
     <div>
@@ -89,5 +110,6 @@
   </footer>
 </div>
 <script type="module" src="app.js"></script>
+<script type="module" src="history.js"></script>
 </body>
 </html>

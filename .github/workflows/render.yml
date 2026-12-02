@@ -1,0 +1,71 @@
+name: Render a chapter
+
+# Replays a stretch of the world in detail, for a chapter in the History section: a picture and
+# a family census every few epochs. Starts from the nearest archived checkpoint (or the era's
+# seed), checks the replay against the record, and commits the result to data/renders/.
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: "FROM:TO:EVERY[:nopictures], comma-separated, e.g. 26496:26752:4"
+        required: true
+
+concurrency:
+  group: render
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch the nearest archived checkpoint
+        id: ckpt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINDOWS: ${{ inputs.windows }}
+        run: |
+          era=$(node -p 'require("./data/state.json").era')
+          from=$(node -e 'console.log(Math.min(...process.env.WINDOWS.split(",").map((w) => Number(w.split(":")[0]))))')
+          names=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/checkpoints" --jq '.assets[].name' 2>/dev/null || true)
+          name=$(printf '%s\n' "$names" | ERA="$era" FROM="$from" node -e '
+            const lines = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
+            const ok = lines.map((n) => [n, n.match(/^era-(\d+)-epoch-(\d+)\.bin\.gz$/)]).filter(([, m]) => m && +m[1] === +process.env.ERA && +m[2] <= +process.env.FROM);
+            ok.sort((a, b) => +b[1][2] - +a[1][2]);
+            console.log(ok.length ? ok[0][0] : "");')
+          echo "era=$era" >> "$GITHUB_OUTPUT"
+          if [ -n "$name" ]; then
+            gh release download checkpoints --repo "$GITHUB_REPOSITORY" -p "$name" -D ckpt
+            echo "file=ckpt/$name" >> "$GITHUB_OUTPUT"
+            echo "Starting from $name"
+          else
+            echo "No archived checkpoint before epoch $from; replaying from the era's seed."
+          fi
+
+      - name: Render
+        env:
+          WINDOWS: ${{ inputs.windows }}
+          CKPT: ${{ steps.ckpt.outputs.file }}
+          ERA: ${{ steps.ckpt.outputs.era }}
+        run: node sim/render.js --windows "$WINDOWS" --era "$ERA" ${CKPT:+--checkpoint "$CKPT"}
+
+      - name: Commit the renders
+        env:
+          WINDOWS: ${{ inputs.windows }}
+        run: |
+          git config user.name "lucyluca"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/renders
+          git commit -m "Render $WINDOWS" || { echo "Nothing to commit"; exit 0; }
+          for i in 1 2 3 4; do git pull --rebase origin main && git push origin HEAD:main && break; sleep $((i * 10)); done
