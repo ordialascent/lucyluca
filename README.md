@@ -65,6 +65,11 @@ saved in the checkpoint. The live view on the site continues from the latest che
 in your browser, using the same code, so it shows exactly what the next daily run will
 compute.
 
+**Speed.** The daily run spreads each epoch's interactions over all CPU cores
+(`engine/parallel.js`). Pairs never share a program and family-tree updates are still
+applied in a fixed order, so the result is bit-for-bit the same as on one thread
+(`--threads 1`); a test checks this.
+
 ## Local use
 
 ```sh
@@ -77,7 +82,8 @@ To reset local experiments: `git checkout data && rm -rf state`.
 
 ## Layout
 
-- `engine/`: the simulation, shared by Node and the browser (`bff.js`, `checkpoint.js`)
+- `engine/`: the simulation, shared by Node and the browser (`bff.js`, `checkpoint.js`),
+  plus the Node-only multi-core runner (`parallel.js`, `parallel-worker.js`)
 - `sim/`: the daily runner, PNG writer and site builder
 - `site/`: the GitHub Pages front end (live view runs in a Web Worker)
 - `eras/`: frozen parameters for each era
