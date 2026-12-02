@@ -1,7 +1,7 @@
 // Runs one "day" of the soup: loads the checkpoint (or starts fresh), runs a fixed number of
 // epochs, and records measurements, snapshots, milestones and a day summary under data/.
 //
-//   node sim/run-day.js --checkpoint state/checkpoint.bin.gz [--epochs 4096] [--date 2026-12-03] [--large-dir /tmp/snapshots]
+//   node sim/run-day.js --checkpoint state/checkpoint.bin.gz [--epochs 4096] [--date 2026-12-03] [--large-dir /tmp/snapshots] [--threads 4]
 //
 // A day is a fixed number of epochs, not a wall-clock budget, so every day is reproducible.
 import fs from "node:fs";
@@ -9,6 +9,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { Soup, paint } from "../engine/bff.js";
 import { encode, decode } from "../engine/checkpoint.js";
+import { attachParallel } from "../engine/parallel.js";
 import { encodePNG } from "./png.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -38,6 +39,9 @@ if (fs.existsSync(ckptPath)) {
   console.log("Starting a fresh soup from seed", era.params.seed);
 }
 const day = state.day + 1;
+// Interactions run on all cores; the result is identical to a single thread (see engine/parallel.js).
+const parallel = attachParallel(soup, args.threads ? Number(args.threads) : undefined);
+console.log(`Running on ${parallel.threads} thread(s)`);
 
 // ---------- measurements ----------
 // High-order entropy (from the paper): Shannon entropy minus compressed bits per byte.
@@ -89,6 +93,7 @@ while (soup.epoch < end) {
   if ((e - start) % snapEvery === 0) snaps.push({ epoch: e, file: snapshot(`epoch-${String(e).padStart(7, "0")}`) });
 }
 const seconds = Math.round((Date.now() - t0) / 1000);
+await parallel.close();
 const last = metrics[metrics.length - 1] || measure();
 
 fs.appendFileSync(metricsPath, metrics.map((m) => JSON.stringify(m)).join("\n") + "\n");

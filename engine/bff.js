@@ -62,6 +62,31 @@ export function run(t, maxSteps) {
   return steps;
 }
 
+// One interaction: programs a and b are joined into a tape, run, and split back into `data`.
+// Returns (steps << 2) | copied, where copied bit 0 means a became a copy of b, bit 1 the reverse.
+// Pure apart from writing a's and b's bytes, so disjoint pairs can run in any order or in parallel.
+export function interactPair(data, a, b, maxSteps, copyThreshold, tape, before) {
+  const oa = a * PROG, ob = b * PROG;
+  tape.set(data.subarray(oa, oa + PROG), 0);
+  tape.set(data.subarray(ob, ob + PROG), PROG);
+  before.set(tape);
+  const steps = run(tape, maxSteps);
+  data.set(tape.subarray(0, PROG), oa);
+  data.set(tape.subarray(PROG), ob);
+  return steps * 4 + (copiedFrom(tape, 0, before, PROG, copyThreshold) ? 1 : 0)
+    + (copiedFrom(tape, PROG, before, 0, copyThreshold) ? 2 : 0);
+}
+
+function copiedFrom(tape, off, before, otherOff, threshold) {
+  let changed = 0, sameOther = 0, sameSelf = 0;
+  for (let i = 0; i < PROG; i++) {
+    const v = tape[off + i];
+    if (v !== before[off + i]) changed++; else sameSelf++;
+    if (v === before[otherOff + i]) sameOther++;
+  }
+  return changed > 0 && sameOther >= threshold && sameOther > sameSelf;
+}
+
 // ---------- family tree ----------
 // A node is created when a program is overwritten by a copy of its neighbour.
 // Every original random program starts as its own root (parent -1).
@@ -129,14 +154,19 @@ export class Soup {
 
   // One epoch: every program tries to pair with a random neighbour within `radius`
   // (toroidal grid), each pair runs once, then background mutation is applied.
+  // Pairs are planned first, then run, then their lineage is recorded in plan order. Pairs never
+  // share a program, so how they are run (one thread or many) cannot change the result.
   step() {
     const { W, H, N, rng, order, taken, params } = this;
     const R = params.radius, span = 2 * R + 1, ep = this.epoch;
     this.stats = { interactions: 0, steps: 0, copyEvents: 0 };
+    if (!this.pairs) this.usePairBuffers(new Int32Array(N), new Int32Array(N >> 1), new Uint8Array(N >> 1));
+    const pairs = this.pairs;
 
     for (let i = 0; i < N; i++) order[i] = i;
     for (let i = N - 1; i > 0; i--) { const j = rng.int(i + 1); const t = order[i]; order[i] = order[j]; order[j] = t; }
 
+    let P = 0;
     for (let k = 0; k < N; k++) {
       const a = order[k];
       if (taken[a] === ep) continue;
@@ -145,8 +175,11 @@ export class Soup {
       const x = (a % W + dx + W) % W, y = ((a / W | 0) + dy + H) % H, b = y * W + x;
       if (taken[b] === ep) continue;
       taken[a] = ep; taken[b] = ep;
-      this.interact(a, b);
+      pairs[2 * P] = a; pairs[2 * P + 1] = b; P++;
     }
+
+    this.runPairs(P);
+    for (let k = 0; k < P; k++) this.record(pairs[2 * k], pairs[2 * k + 1], this.pairSteps[k], this.pairCopied[k]);
 
     // Background mutation: on average mutationRate of all bytes get a random value.
     const expected = this.data.length * params.mutationRate;
@@ -158,36 +191,27 @@ export class Soup {
     if (this.epoch % 64 === 0) this.compactTree();
   }
 
-  interact(a, b) {
-    const { data, tape, before, params } = this;
-    const oa = a * PROG, ob = b * PROG;
-    tape.set(data.subarray(oa, oa + PROG), 0);
-    tape.set(data.subarray(ob, ob + PROG), PROG);
-    before.set(tape);
-    const steps = run(tape, params.maxSteps);
-    data.set(tape.subarray(0, PROG), oa);
-    data.set(tape.subarray(PROG), ob);
+  // Where planned pairs and their results live. A parallel runner swaps in shared memory.
+  usePairBuffers(pairs, steps, copied) { this.pairs = pairs; this.pairSteps = steps; this.pairCopied = copied; }
+
+  // Runs pairs 0..P-1 on this thread. Replaced by a parallel runner in Node (see engine/parallel.js).
+  runPairs(P) {
+    const { data, pairs, pairSteps, pairCopied, tape, before, params } = this;
+    for (let k = 0; k < P; k++) {
+      const r = interactPair(data, pairs[2 * k], pairs[2 * k + 1], params.maxSteps, params.copyThreshold, tape, before);
+      pairSteps[k] = r >>> 2; pairCopied[k] = r & 3;
+    }
+  }
+
+  // Lineage: if a half changed and now mostly matches its partner's old content
+  // (and matches that better than its own old content), it was overwritten by a copy.
+  record(a, b, steps, copied) {
     this.act[a] = this.act[b] = Math.min(steps, 65535);
     this.stats.interactions++;
     this.stats.steps += steps;
-
-    // Lineage: if a half changed and now mostly matches its partner's old content
-    // (and matches that better than its own old content), it was overwritten by a copy.
     const na = this.node[a], nb = this.node[b];
-    const ca = this.copiedFrom(tape, 0, before, PROG);
-    const cb = this.copiedFrom(tape, PROG, before, 0);
-    if (ca) this.node[a] = this.child(nb);
-    if (cb) this.node[b] = this.child(na);
-  }
-
-  copiedFrom(tape, off, before, otherOff) {
-    let changed = 0, sameOther = 0, sameSelf = 0;
-    for (let i = 0; i < PROG; i++) {
-      const v = tape[off + i];
-      if (v !== before[off + i]) changed++; else sameSelf++;
-      if (v === before[otherOff + i]) sameOther++;
-    }
-    return changed > 0 && sameOther >= this.params.copyThreshold && sameOther > sameSelf;
+    if (copied & 1) this.node[a] = this.child(nb);
+    if (copied & 2) this.node[b] = this.child(na);
   }
 
   child(parent) {
