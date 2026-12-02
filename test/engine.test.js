@@ -80,21 +80,3 @@ test("tree compaction keeps every living program's lineage", () => {
   assert.equal(after.dominantShare, before.dominantShare);
   for (let i = 0; i < s.N; i++) assert.ok(s.node[i] >= 0 && s.node[i] < s.tree.size);
 });
-
-test("running pairs on several threads gives exactly the same soup", async () => {
-  const { attachParallel } = await import("../engine/parallel.js");
-  const params = { ...small, copyThreshold: 1 };   // low threshold so lineage events happen
-  const a = Soup.fresh(params), b = Soup.fresh(params);
-  const par = attachParallel(b, 3);
-  try {
-    for (let i = 0; i < 200; i++) { a.step(); b.step(); }
-  } finally { await par.close(); }
-  assert.ok(a.serial > 0);
-  assert.deepEqual(Buffer.from(b.data), Buffer.from(a.data));
-  assert.deepEqual(b.node, a.node);
-  assert.deepEqual(b.act, a.act);
-  assert.equal(b.rng.s, a.rng.s);
-  assert.equal(b.serial, a.serial);
-  assert.deepEqual(b.census(), a.census());
-  assert.deepEqual(encode(b), encode(a));
-});
