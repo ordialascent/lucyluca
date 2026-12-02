@@ -1,0 +1,57 @@
+name: Deploy the site
+
+# Builds the site from main and the latest checkpoint, and deploys it to GitHub Pages.
+# Runs after every run of the soup, on pushes to main that change what the site shows, and on demand.
+on:
+  push:
+    branches: [main]
+    paths: ["data/**", "site/**", "engine/**", "eras/**", "sim/build-site.js"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch the latest checkpoint
+        run: |
+          mkdir -p state
+          if git fetch --depth 1 origin state; then
+            git show FETCH_HEAD:checkpoint.bin.gz > state/checkpoint.bin.gz
+          else
+            echo "No checkpoint yet; the live view will start from the era's seed."
+          fi
+
+      - name: Build the site
+        run: node sim/build-site.js --checkpoint state/checkpoint.bin.gz
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

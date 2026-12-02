@@ -1,5 +1,5 @@
 // LUCA Soup engine: a 2D soup of BFF programs (after Agüera y Arcas et al., 2024).
-// Pure ES module with no dependencies, shared by the daily Node run and the browser.
+// Pure ES module with no dependencies, shared by the Node runner and the browser.
 // Everything here is deterministic: same checkpoint + same rules => same future.
 
 export const PROG = 64;     // bytes per program
@@ -296,7 +296,7 @@ export class Soup {
     return h;
   }
 
-  // A compact picture of the largest families' trees, small enough to store every day.
+  // A compact picture of the largest families' trees, small enough to store after every run.
   // For each of the `top` largest families (by living members), keep only lineages that hold
   // at least `frac` of the family: the root, the LUCA, branch points and tips. Chains between
   // them are spliced out; `gen` still tells how many copy generations each edge spans.

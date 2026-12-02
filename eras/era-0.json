@@ -11,7 +11,9 @@
     "radius": 2,
     "copyThreshold": 48
   },
-  "epochsPerDay": 4096,
-  "metricsEvery": 128,
-  "snapshotsPerDay": 4
+  "cadence": {
+    "measureEvery": 128,
+    "recordEvery": 4096,
+    "snapshotEvery": 65536
+  }
 }

@@ -69,6 +69,24 @@ test("a checkpoint continues exactly like the original", () => {
   assert.deepEqual(a.census(), b.census());
 });
 
+test("stopping and resuming anywhere gives the same history as one long run", () => {
+  const straight = Soup.fresh(small);
+  for (let i = 0; i < 300; i++) straight.step();
+  let s = Soup.fresh(small);
+  for (const stop of [37, 64, 65, 200, 300]) {
+    while (s.epoch < stop) s.step();
+    s = decode(encode(s)).soup;                // a bookmark: save, and continue from the copy
+  }
+  assert.deepEqual(s.data, straight.data);
+  assert.deepEqual(s.node, straight.node);
+  assert.equal(s.rng.s, straight.rng.s);
+  assert.equal(s.serial, straight.serial);
+  // Per-epoch statistics (meanSteps, copyEvents) describe the last step only and are not saved.
+  const { meanSteps: _a, copyEvents: _b, ...lineage } = s.census();
+  const { meanSteps: _c, copyEvents: _d, ...expected } = straight.census();
+  assert.deepEqual(lineage, expected);
+});
+
 test("tree compaction keeps every living program's lineage", () => {
   const s = Soup.fresh(small);
   for (let i = 0; i < 300; i++) s.step();

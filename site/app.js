@@ -55,8 +55,8 @@ worker.onmessage = (e) => {
   const m = e.data;
   if (m.type === "ready") {
     $("live-note").textContent = m.source === "checkpoint"
-      ? `Running live in your browser from the end of day ${m.day} (epoch ${fmt(m.epoch)}). Same rules and same random state, so this is exactly what the next daily run will compute.`
-      : "No official checkpoint yet, so your browser is running a fresh soup from the era's starting seed.";
+      ? `Running live in your browser from the end of run ${m.run} (epoch ${fmt(m.epoch)}). Same rules and same random state, so this is exactly what the next run will compute.`
+      : "No official checkpoint yet, so your browser is running the world from its starting seed.";
   }
   if (m.type === "frame") { lastFrame = m; requestAnimationFrame(() => lastFrame === m && draw(m)); }
 };
@@ -70,8 +70,9 @@ $("btn-reset").onclick = () => worker.postMessage({ type: "reset" });
 addEventListener("resize", () => lastFrame && draw(lastFrame));
 
 // ---------------- records ----------------
-function lineChart(el, points, { max, fmtY, color }) {
-  if (points.length < 2) { el.innerHTML = `<div class="empty">Appears after the first daily run</div>`; return; }
+// marks: [{ epoch, label }] drawn as dashed lines, e.g. changes to the world.
+function lineChart(el, points, { max, fmtY, color, marks = [] }) {
+  if (points.length < 2) { el.innerHTML = `<div class="empty">Appears after the first run</div>`; return; }
   const W = 400, H = 150, L = 40, R = 10, T = 10, B = 22;
   const xs = points.map((p) => p[0]), x0 = xs[0], x1 = xs[xs.length - 1] || 1;
   const yMax = max ?? Math.max(1e-9, ...points.map((p) => p[1])) * 1.1;
@@ -85,6 +86,7 @@ function lineChart(el, points, { max, fmtY, color }) {
     ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#1c2833"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end" fill="#8494a2" font-size="10" font-family="JetBrains Mono, monospace">${fmtY(t)}</text>`).join("")}
     <text x="${L}" y="${H - 6}" fill="#8494a2" font-size="10" font-family="JetBrains Mono, monospace">epoch ${fmt(x0)}</text>
     <text x="${W - R}" y="${H - 6}" text-anchor="end" fill="#8494a2" font-size="10" font-family="JetBrains Mono, monospace">${fmt(x1)}</text>
+    ${marks.filter((m) => m.epoch > x0 && m.epoch <= x1).map((m) => `<line x1="${X(m.epoch)}" x2="${X(m.epoch)}" y1="${T}" y2="${H - B}" stroke="#c9a2e8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"><title>${m.label}</title></line>`).join("")}
     <path d="${area}" fill="${color}" fill-opacity=".12"/>
     <path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
     <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="3" fill="${color}"/>
@@ -118,33 +120,38 @@ function md(src) {
 }
 
 async function records() {
-  const [latest, days, events, metricsText, nbIndex] = await Promise.all([
-    getJSON("data/latest.json", null), getJSON("data/days.json", []), getJSON("data/events.json", []),
-    getText("data/metrics.jsonl"), getJSON("data/notebook/index.json", []),
+  const [latest, runs, events, metricsText, nbIndex, changes] = await Promise.all([
+    getJSON("data/latest.json", null), getJSON("data/runs.json", []), getJSON("data/events.json", []),
+    getText("data/metrics.jsonl"), getJSON("data/notebook/index.json", []), getJSON("data/interventions.json", []),
   ]);
   if (latest) {
-    $("f-day").textContent = fmt(latest.day); $("f-epoch").textContent = fmt(latest.epoch);
+    $("f-run").textContent = fmt(latest.run); $("f-epoch").textContent = fmt(latest.epoch);
     $("f-copied").textContent = pct(latest.copiedShare); $("f-hoe").textContent = latest.highOrderEntropy.toFixed(2);
     $("era-line").textContent = `Era ${latest.era} · ${latest.eraName}`;
   }
   const metrics = metricsText.split("\n").filter(Boolean).map((l) => JSON.parse(l));
-  lineChart($("chart-copied"), metrics.map((m) => [m.epoch, m.copiedShare]), { max: 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2" });
-  lineChart($("chart-hoe"), metrics.map((m) => [m.epoch, m.highOrderEntropy]), { max: Math.max(1, ...metrics.map((m) => m.highOrderEntropy)) * 1.1, fmtY: (v) => v.toFixed(1), color: "#e9a55c" });
+  const marks = changes.map((c) => ({ epoch: c.epoch, label: `Epoch ${fmt(c.epoch)}: ${c.title}` }));
+  lineChart($("chart-copied"), metrics.map((m) => [m.epoch, m.copiedShare]), { max: 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", marks });
+  lineChart($("chart-hoe"), metrics.map((m) => [m.epoch, m.highOrderEntropy]), { max: Math.max(1, ...metrics.map((m) => m.highOrderEntropy)) * 1.1, fmtY: (v) => v.toFixed(1), color: "#e9a55c", marks });
+
+  const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  $("changes").innerHTML = changes.map((c) => `<li><span class="when">Epoch ${fmt(c.epoch)}</span><b>${esc(c.title)}.</b> ${esc(c.text)}</li>`).join("");
 
   $("milestones").innerHTML = MILESTONES.map(([id, title, text]) => {
     const ev = events.find((e) => e.id === id);
-    return `<li class="${ev ? "done" : ""}"><span class="dot"></span><span><b>${title}</b>. ${text}<span class="when">${ev ? `Reached on day ${ev.day}, epoch ${fmt(ev.epoch)}` : "Not yet"}</span></span></li>`;
+    return `<li class="${ev ? "done" : ""}"><span class="dot"></span><span><b>${title}</b>. ${text}<span class="when">${ev ? `Reached at epoch ${fmt(ev.epoch)}, in run ${ev.run}` : "Not yet"}</span></span></li>`;
   }).join("");
 
-  const shots = days.flatMap((d) => d.snapshots.map((s) => ({ ...s, day: d.day })));
+  const shots = runs.flatMap((r) => r.snapshots.map((s) => ({ ...s, run: r.run })))
+    .filter((s, i, all) => all.findIndex((t) => t.epoch === s.epoch) === i);
   $("timeline").innerHTML = shots.length
-    ? shots.map((s) => `<figure><img src="data/${s.file}" alt="The soup at epoch ${s.epoch}" loading="lazy" width="240" height="135"><figcaption>Day ${s.day} · epoch ${fmt(s.epoch)}</figcaption></figure>`).join("")
-    : `<p class="small">Snapshots appear here after the first daily run.</p>`;
+    ? shots.map((s) => `<figure><img src="data/${s.file}" alt="The soup at epoch ${s.epoch}" loading="lazy" width="240" height="135"><figcaption>Epoch ${fmt(s.epoch)} · run ${s.run}</figcaption></figure>`).join("")
+    : `<p class="small">Snapshots appear here after the first run.</p>`;
   const tl = $("timeline"); tl.scrollLeft = tl.scrollWidth;
 
   const entries = await Promise.all(nbIndex.slice(0, 14).map(async (f) => md(await getText(`data/notebook/${f}`))));
   $("notebook").innerHTML = entries.length
     ? entries.map((h) => `<article>${h}</article>`).join("")
-    : `<p class="small">A notebook entry describing each day appears here.</p>`;
+    : `<p class="small">A notebook entry describing each run appears here.</p>`;
 }
 records();

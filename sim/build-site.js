@@ -20,7 +20,7 @@ fs.writeFileSync(path.join(out, ".nojekyll"), "");
 // Notebook index, newest first.
 const nbDir = path.join(ROOT, "data", "notebook");
 const entries = fs.existsSync(nbDir)
-  ? fs.readdirSync(nbDir).filter((f) => /^day-\d+\.md$/.test(f)).sort().reverse()
+  ? fs.readdirSync(nbDir).filter((f) => /^run-\d+\.md$/.test(f)).sort().reverse()
   : [];
 fs.writeFileSync(path.join(out, "data", "notebook", "index.json"), JSON.stringify(entries));
 

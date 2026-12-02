@@ -1,5 +1,5 @@
 // Runs the soup in the browser, continuing from the latest official checkpoint.
-// Same engine, same random state: this is the future tomorrow's daily run will compute.
+// Same engine, same random state: this is the future the next run will compute.
 import { Soup, paint } from "./engine/bff.js";
 import { decode } from "./engine/checkpoint.js";
 
@@ -13,7 +13,7 @@ async function load() {
     const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
     const { soup: s, header } = decode(bytes);
     soup = s; source = "checkpoint";
-    postMessage({ type: "ready", source, day: header.day, epoch: soup.epoch });
+    postMessage({ type: "ready", source, run: header.run, epoch: soup.epoch });
   } catch (err) {
     const era = await (await fetch("eras/era-0.json")).json();
     soup = Soup.fresh(era.params); source = "fresh";
