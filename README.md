@@ -81,11 +81,24 @@ npm run serve                  # build _site and serve it at http://localhost:80
 
 To reset local experiments: `git checkout data && rm -rf state`.
 
+## Tracing an origin
+
+```sh
+node sim/origin.js                 # where did the "First family" begin?
+node sim/origin.js --epoch 40960   # or: the largest family at any epoch
+```
+
+Replays the era from its seed to the given epoch while watching every copy event, then reports
+the largest family's last common ancestor: the epoch and grid cell where it was made, the
+neighbour it was copied from, its 64 bytes as BFF code, and the first copy made from it whose
+line is still alive. The replay is checked against `data/metrics.jsonl` at that epoch and
+refuses to report if it does not match. Tracing only watches; it never changes the run.
+
 ## Layout
 
-- `engine/`: the simulation, shared by Node and the browser (`bff.js`, `checkpoint.js`),
-  plus the Node-only multi-core runner (`parallel.js`, `parallel-worker.js`)
-- `sim/`: the daily runner, PNG writer and site builder
+- `engine/`: the simulation, shared by Node and the browser (`bff.js`, `checkpoint.js`,
+  `origin.js`), plus the Node-only multi-core runner (`parallel.js`, `parallel-worker.js`)
+- `sim/`: the daily runner, origin tracer, PNG writer and site builder
 - `site/`: the GitHub Pages front end (live view runs in a Web Worker)
 - `eras/`: frozen parameters for each era
 - `data/`: the public record

@@ -203,6 +203,10 @@ export class Soup {
     }
   }
 
+  // Observers (optional, read-only): onCopy(cell, fromCell, node) after a program is overwritten
+  // by a copy, onCompact(remap) after the tree is compacted (old node id -> new id, or -1).
+  // They only watch; the simulation never depends on them.
+
   // Lineage: if a half changed and now mostly matches its partner's old content
   // (and matches that better than its own old content), it was overwritten by a copy.
   record(a, b, steps, copied) {
@@ -210,8 +214,8 @@ export class Soup {
     this.stats.interactions++;
     this.stats.steps += steps;
     const na = this.node[a], nb = this.node[b];
-    if (copied & 1) this.node[a] = this.child(nb);
-    if (copied & 2) this.node[b] = this.child(na);
+    if (copied & 1) { this.node[a] = this.child(nb); if (this.onCopy) this.onCopy(a, b, this.node[a]); }
+    if (copied & 2) { this.node[b] = this.child(na); if (this.onCopy) this.onCopy(b, a, this.node[b]); }
   }
 
   child(parent) {
@@ -244,6 +248,7 @@ export class Soup {
     // Spliced nodes still need an id if a child points at them; they never do, by construction.
     for (let i = 0; i < N; i++) this.node[i] = remap[this.node[i]];
     this.tree = nt;
+    if (this.onCompact) this.onCompact(remap);
   }
 
   // ---------- measurements (cheap; no compression, so usable in the browser) ----------
