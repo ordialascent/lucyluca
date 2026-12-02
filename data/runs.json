@@ -94,5 +94,55 @@
         "file": "snapshots/epoch-000284544.png"
       }
     ]
+  },
+  {
+    "run": 3,
+    "era": 0,
+    "startedAt": "2026-12-02T18:15:53.868Z",
+    "epochStart": 284544,
+    "epochEnd": 518528,
+    "seconds": 4251,
+    "stop": "milestone",
+    "milestones": [
+      "takeover"
+    ],
+    "final": {
+      "epoch": 518528,
+      "run": 3,
+      "entropy": 5.607,
+      "compressedBits": 1.5194,
+      "highOrderEntropy": 4.0875,
+      "copiedShare": 0.57059,
+      "families": 4937,
+      "dominantShare": 0.11309,
+      "meanSteps": 2663,
+      "copyEvents": 55,
+      "treeSize": 36677,
+      "luca": {
+        "born": 26725,
+        "gen": 11,
+        "hue": 320,
+        "isOriginal": false,
+        "alive": 0
+      }
+    },
+    "snapshots": [
+      {
+        "epoch": 327680,
+        "file": "snapshots/epoch-000327680.png"
+      },
+      {
+        "epoch": 393216,
+        "file": "snapshots/epoch-000393216.png"
+      },
+      {
+        "epoch": 458752,
+        "file": "snapshots/epoch-000458752.png"
+      },
+      {
+        "epoch": 518528,
+        "file": "snapshots/epoch-000518528.png"
+      }
+    ]
   }
 ]

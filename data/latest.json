@@ -1,22 +1,22 @@
 {
-  "run": 2,
+  "run": 3,
   "era": 0,
   "eraName": "Random programs",
-  "epoch": 284544,
-  "entropy": 7.8058,
-  "compressedBits": 7.5899,
-  "highOrderEntropy": 0.2159,
-  "copiedShare": 0.05,
-  "families": 803,
-  "dominantShare": 0.00886,
-  "meanSteps": 615,
-  "copyEvents": 0,
-  "treeSize": 32438,
+  "epoch": 518528,
+  "entropy": 5.607,
+  "compressedBits": 1.5194,
+  "highOrderEntropy": 4.0875,
+  "copiedShare": 0.57059,
+  "families": 4937,
+  "dominantShare": 0.11309,
+  "meanSteps": 2663,
+  "copyEvents": 55,
+  "treeSize": 36677,
   "luca": {
-    "born": 0,
-    "gen": 0,
-    "hue": 304,
-    "isOriginal": true,
-    "alive": 1
+    "born": 26725,
+    "gen": 11,
+    "hue": 320,
+    "isOriginal": false,
+    "alive": 0
   }
 }
