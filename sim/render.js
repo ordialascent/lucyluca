@@ -4,7 +4,7 @@
 // world is deterministic, so any stretch can be replayed and drawn as finely as needed.
 //
 //   node sim/render.js --windows FROM:TO:EVERY[:nopictures],... [--checkpoint file.bin.gz] [--era 0]
-//                      [--out data/renders] [--threads 4]
+//                      [--out data/renders] [--threads 4] [--archive-dir dir]
 //   e.g. --windows 26496:26752:4,0:284544:1024:nopictures
 //
 // All windows are rendered in one replay. Each goes to <out>/era-E-epochs-FROM-TO-every-N/ with
@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { Soup, paint } from "../engine/bff.js";
-import { decode } from "../engine/checkpoint.js";
+import { encode, decode } from "../engine/checkpoint.js";
 import { attachParallel } from "../engine/parallel.js";
 import { familyCensus } from "../engine/families.js";
 import { encodePNG } from "./png.js";
@@ -104,7 +104,14 @@ while (soup.epoch < to) {
   soup.step();
   check(soup.epoch);
   record();
-  if (soup.epoch % 65536 === 0) console.log(`epoch ${soup.epoch}  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+  if (soup.epoch % 65536 === 0) {
+    console.log(`epoch ${soup.epoch}  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+    // Optional: keep checkpoints on the way, so a long replay can be resumed (--checkpoint).
+    if (args["archive-dir"]) {
+      fs.mkdirSync(args["archive-dir"], { recursive: true });
+      fs.writeFileSync(path.join(args["archive-dir"], `era-${eraNo}-epoch-${String(soup.epoch).padStart(9, "0")}.bin.gz`), zlib.gzipSync(encode(soup, { era: eraNo }), { level: 6 }));
+    }
+  }
 }
 await parallel.close();
 
