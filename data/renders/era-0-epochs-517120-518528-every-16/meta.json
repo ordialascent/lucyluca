@@ -1,0 +1,16 @@
+{
+  "era": 0,
+  "from": 517120,
+  "to": 518528,
+  "every": 16,
+  "pictures": true,
+  "frames": 89,
+  "startedFrom": {
+    "checkpoint": "era-0-epoch-000458752.bin.gz",
+    "epoch": 458752
+  },
+  "checkedAgainstRecord": [
+    518528
+  ],
+  "seconds": 728
+}
