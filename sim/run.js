@@ -12,6 +12,7 @@ import zlib from "node:zlib";
 import { Soup, paint } from "../engine/bff.js";
 import { encode, decode } from "../engine/checkpoint.js";
 import { attachParallel } from "../engine/parallel.js";
+import { familyCensus } from "../engine/families.js";
 import { encodePNG } from "./png.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -31,6 +32,8 @@ const budgetMs = Number(args.minutes || 240) * 60_000;
 const maxEpochs = args["max-epochs"] ? Number(args["max-epochs"]) : Infinity;
 const startedAt = new Date().toISOString();
 const { measureEvery, recordEvery, snapshotEvery } = era.cadence;
+// How often family sizes are written to data/families.jsonl. Recording only: it never touches the world.
+const familyEvery = 1024;
 
 // ---------- load or start ----------
 let soup;
@@ -100,17 +103,19 @@ const pending = () => MILESTONES.filter((ms) => !events.some((e) => e.id === ms.
 // Measurements happen at fixed epochs (multiples of measureEvery) no matter where runs start or
 // stop, so milestones are detected at the same epoch in any sequence of runs.
 const metrics = [];
+const families = [];
 const snaps = [];
 const fired = [];
 const start = soup.epoch;
 const t0 = Date.now();
 let stop = null;
 
-if (start === 0) { metrics.push(measure()); snaps.push(snapshot()); }
+if (start === 0) { metrics.push(measure()); snaps.push(snapshot()); families.push(familyCensus(soup)); }
 while (!stop) {
   soup.step();
   const e = soup.epoch;
   if (e % snapshotEvery === 0) snaps.push(snapshot());
+  if (e % familyEvery === 0) families.push(familyCensus(soup));
   if (e % measureEvery !== 0) continue;
   const m = measure();
   let record = e % recordEvery === 0;
@@ -125,6 +130,7 @@ while (!stop) {
   else if (e - start >= maxEpochs) stop = "epochs";
   if (record || stop) metrics.push(m);
   if (stop && !snaps.some((s) => s.epoch === e)) snaps.push(snapshot());
+  if (stop && e % familyEvery !== 0) families.push(familyCensus(soup));
   if (e % 4096 === 0 || stop) console.log(`epoch ${e}  copied ${(m.copiedShare * 100).toFixed(1)}%  HOE ${m.highOrderEntropy}  steps ${m.meanSteps}  ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 }
 const seconds = Math.round((Date.now() - t0) / 1000);
@@ -133,6 +139,8 @@ const last = metrics[metrics.length - 1];
 
 // ---------- save ----------
 fs.appendFileSync(path.join(dataDir, "metrics.jsonl"), metrics.map((m) => JSON.stringify(m)).join("\n") + "\n");
+// Family sizes over time, named by the original cell each family descends from (see engine/families.js).
+fs.appendFileSync(path.join(dataDir, "families.jsonl"), families.map((f) => JSON.stringify({ ...f, run })).join("\n") + "\n");
 writeJSON(eventsPath, events);
 
 fs.mkdirSync(path.dirname(ckptPath), { recursive: true });
