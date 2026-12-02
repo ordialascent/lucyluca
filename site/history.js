@@ -151,7 +151,7 @@ async function main() {
     const k = lastAtOrBefore(FAM, cur), f = k >= 0 ? FAM[k] : null, run = H.runs.find((r) => cur >= r.from && cur <= r.to);
     const fr = FR[frameIdx(cur)][0];
     $("h-read").innerHTML = `<span>Epoch <b>${fmt(cur)}</b></span>${run ? `<span>Run <b>${run.run}</b></span>` : ""}` +
-      (f ? `<span>Copies <b>${pct(f[1] / N)}</b></span><span>Families <b>${fmt(f[2])}</b></span><span>Largest <b>${fmt(f[3][0]?.[1] ?? 0)}</b></span>` : "") +
+      (f ? `<span>Copies <b>${pct(f[1] / N)}</b></span><span>Families <b>${fmt(f[2])}</b></span>${f[3].length ? `<span>Largest family <b>${fmt(f[3][0][1])}</b> programs</span>` : "<span>No family of 8+ yet</span>"}` : "") +
       (fr !== cur ? `<span>Picture from epoch <b>${fmt(fr)}</b></span>` : "");
   }
   function scrollToCard() {

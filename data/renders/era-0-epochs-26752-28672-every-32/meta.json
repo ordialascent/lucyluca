@@ -1,0 +1,17 @@
+{
+  "era": 0,
+  "from": 26752,
+  "to": 28672,
+  "every": 32,
+  "pictures": true,
+  "frames": 61,
+  "startedFrom": {
+    "seed": 20261202,
+    "epoch": 0
+  },
+  "checkedAgainstRecord": [
+    26752,
+    28672
+  ],
+  "seconds": 3662
+}
