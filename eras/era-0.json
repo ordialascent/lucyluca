@@ -1,0 +1,17 @@
+{
+  "era": 0,
+  "name": "Random programs",
+  "question": "Do self-copying programs appear on their own, with no fitness function and no designer?",
+  "params": {
+    "W": 240,
+    "H": 135,
+    "seed": 20261202,
+    "mutationRate": 0.00024,
+    "maxSteps": 8192,
+    "radius": 2,
+    "copyThreshold": 48
+  },
+  "epochsPerDay": 4096,
+  "metricsEvery": 128,
+  "snapshotsPerDay": 4
+}

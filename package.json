@@ -1,0 +1,13 @@
+{
+  "name": "lucyluca",
+  "private": true,
+  "type": "module",
+  "description": "A primordial soup of programs, run one day at a time.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "day": "node sim/run-day.js",
+    "build": "node sim/build-site.js",
+    "serve": "node sim/build-site.js && python3 -m http.server 8000 -d _site"
+  },
+  "engines": { "node": ">=20" }
+}

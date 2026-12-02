@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LucyLuca</title>
+<meta name="description" content="A primordial soup of programs, run one day at a time. Watching for life, and for its last universal common ancestor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow" id="era-line">Era 0 · Random programs</p>
+      <h1>LucyLuca</h1>
+      <p class="lede">32,400 random programs on a grid. Neighbours meet, run together, and can rewrite each other. Nothing here is told to copy itself. We run one day at a time and watch for life to start, and for the last common ancestor of everything alive.</p>
+    </div>
+    <dl class="facts" id="facts">
+      <div><dt>Day</dt><dd id="f-day">–</dd></div>
+      <div><dt>Epoch</dt><dd id="f-epoch">–</dd></div>
+      <div><dt>Copies</dt><dd id="f-copied">–</dd></div>
+      <div><dt>High-order entropy</dt><dd id="f-hoe">–</dd></div>
+    </dl>
+  </header>
+
+  <section class="live">
+    <div class="stage">
+      <canvas id="soup" aria-label="The soup: each pixel is a 64-byte program. Grey grain is inert; colour marks a family of copies."></canvas>
+      <div class="hud" id="hud"></div>
+      <div class="luca" id="luca"></div>
+    </div>
+    <div class="live-bar">
+      <div class="controls" role="group" aria-label="Live view controls">
+        <button id="btn-play" type="button">Pause</button>
+        <button id="btn-reset" type="button">Back to today's checkpoint</button>
+      </div>
+      <p class="live-note" id="live-note">Loading today's checkpoint…</p>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div>
+      <h2>Vital signs</h2>
+      <div class="charts">
+        <figure><figcaption>Share of the soup that is a copy</figcaption><div class="chart" id="chart-copied"></div></figure>
+        <figure><figcaption>High-order entropy, bits per byte</figcaption><div class="chart" id="chart-hoe"></div></figure>
+      </div>
+      <p class="small">High-order entropy is Shannon entropy minus compressed size. Random noise scores near zero. A soup taken over by copies of a few programs scores high. This is the signal the original experiment used to spot the origin of copiers.</p>
+    </div>
+    <div>
+      <h2>Milestones</h2>
+      <ol class="milestones" id="milestones"></ol>
+      <p class="small">Set before the run started and detected by code, not by judgement.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Timeline</h2>
+    <div class="timeline" id="timeline" tabindex="0" aria-label="Snapshots of the soup over time"></div>
+  </section>
+
+  <section class="grid2">
+    <div>
+      <h2>Lab notebook</h2>
+      <div id="notebook" class="notebook"></div>
+    </div>
+    <div>
+      <h2>Eras</h2>
+      <p class="small">Ingredients are added one at a time, only after the previous era has levelled off. Each change is approved by a person.</p>
+      <ol class="eras">
+        <li class="now"><b>Era 0 · Random programs.</b> Do copiers appear on their own?</li>
+        <li><b>Era 1 · Energy.</b> Running a program costs energy, supplied by drifting vents.</li>
+        <li><b>Era 2 · Scarcity.</b> Raw material is limited and must be recycled.</li>
+        <li><b>Era 3 · The melt.</b> The grid turns into drifting particles that collide and bond.</li>
+        <li><b>Era 4 · Membranes.</b> Do closed loops protect what's inside?</li>
+        <li><b>Era 5 · Two roles.</b> Molecules that store information and molecules that do work.</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>How it works: each program is 64 bytes of code in BFF, a tiny language with 10 instructions where code and data share one tape. Every epoch, each program pairs with a random neighbour within two cells. The two are joined into one 128-byte tape, run for up to 8,192 steps and split again. A small random mutation rate keeps adding noise. When a program ends up mostly overwritten by its partner's code, we record it as a copy, and that builds the family tree. Based on <a href="https://arxiv.org/abs/2406.19108">Agüera y Arcas et al., 2024</a>.</p>
+  </footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

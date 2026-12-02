@@ -1,0 +1,311 @@
+// LUCA Soup engine: a 2D soup of BFF programs (after Agüera y Arcas et al., 2024).
+// Pure ES module with no dependencies, shared by the daily Node run and the browser.
+// Everything here is deterministic: same checkpoint + same rules => same future.
+
+export const PROG = 64;     // bytes per program
+export const TAPE = 128;    // two programs concatenated
+
+// BFF opcodes (ASCII). Every other byte value is a no-op.
+export const OPS = {
+  "<": 60, ">": 62, "{": 123, "}": 125, "-": 45, "+": 43, ".": 46, ",": 44, "[": 91, "]": 93,
+};
+
+// ---------- random numbers (mulberry32, 32-bit state, saved in checkpoints) ----------
+export class Rng {
+  constructor(state) { this.s = state >>> 0; }
+  u32() {
+    this.s = (this.s + 0x6D2B79F5) >>> 0;
+    let t = this.s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return (t ^ (t >>> 14)) >>> 0;
+  }
+  int(n) { return Math.floor((this.u32() / 4294967296) * n); }
+  float() { return this.u32() / 4294967296; }
+}
+
+// ---------- the interpreter ----------
+// Runs a 128-byte tape in place. Code and data share the tape, so programs can rewrite
+// themselves and each other. Returns the number of steps taken (no-ops count as steps).
+export function run(t, maxSteps) {
+  let ip = 0, h0 = 0, h1 = 0, steps = 0;
+  while (ip < TAPE && steps < maxSteps) {
+    steps++;
+    switch (t[ip]) {
+      case 60: h0 = (h0 + 127) & 127; break;          // <  head0 left
+      case 62: h0 = (h0 + 1) & 127; break;            // >  head0 right
+      case 123: h1 = (h1 + 127) & 127; break;         // {  head1 left
+      case 125: h1 = (h1 + 1) & 127; break;           // }  head1 right
+      case 45: t[h0] = (t[h0] + 255) & 255; break;    // -  decrement at head0
+      case 43: t[h0] = (t[h0] + 1) & 255; break;      // +  increment at head0
+      case 46: t[h1] = t[h0]; break;                  // .  copy head0 -> head1
+      case 44: t[h0] = t[h1]; break;                  // ,  copy head1 -> head0
+      case 91:                                        // [  jump past matching ] if zero
+        if (t[h0] === 0) {
+          let d = 1, j = ip + 1;
+          for (; j < TAPE; j++) { const c = t[j]; if (c === 91) d++; else if (c === 93 && --d === 0) break; }
+          if (j >= TAPE) return steps;                // unmatched: halt
+          ip = j;
+        }
+        break;
+      case 93:                                        // ]  jump back to matching [ if non-zero
+        if (t[h0] !== 0) {
+          let d = 1, j = ip - 1;
+          for (; j >= 0; j--) { const c = t[j]; if (c === 93) d++; else if (c === 91 && --d === 0) break; }
+          if (j < 0) return steps;
+          ip = j;
+        }
+        break;
+    }
+    ip++;
+  }
+  return steps;
+}
+
+// ---------- family tree ----------
+// A node is created when a program is overwritten by a copy of its neighbour.
+// Every original random program starts as its own root (parent -1).
+// Node ids always increase, so a parent's id is lower than its children's.
+export class Tree {
+  constructor(cap = 1 << 16) {
+    this.size = 0;
+    this.parent = new Int32Array(cap);
+    this.born = new Int32Array(cap);    // epoch of the copy event
+    this.gen = new Int32Array(cap);     // copy generations since the root
+    this.hue = new Float32Array(cap);   // display colour, inherited with drift
+  }
+  grow() {
+    const cap = this.parent.length * 2;
+    for (const k of ["parent", "born", "gen", "hue"]) {
+      const a = new this[k].constructor(cap); a.set(this[k]); this[k] = a;
+    }
+  }
+  add(parent, born, hue) {
+    if (this.size === this.parent.length) this.grow();
+    const id = this.size++;
+    this.parent[id] = parent;
+    this.born[id] = born;
+    this.gen[id] = parent < 0 ? 0 : this.gen[parent] + 1;
+    this.hue[id] = ((hue % 360) + 360) % 360;
+    return id;
+  }
+}
+
+// Small integer hash, used only for colours so display never touches the simulation's RNG.
+function hash32(x) {
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+// ---------- the soup ----------
+export class Soup {
+  // params: { W, H, seed, mutationRate, maxSteps, radius, copyThreshold }
+  static fresh(params) {
+    const s = new Soup(params);
+    const rng = new Rng(params.seed);
+    for (let i = 0; i < s.data.length; i++) s.data[i] = rng.u32() & 255;
+    for (let i = 0; i < s.N; i++) s.node[i] = s.tree.add(-1, 0, (i * 137.508) % 360);
+    s.rng = rng;
+    return s;
+  }
+
+  constructor(params) {
+    this.params = params;
+    this.W = params.W; this.H = params.H; this.N = this.W * this.H;
+    this.data = new Uint8Array(this.N * PROG);
+    this.node = new Int32Array(this.N);
+    this.act = new Uint16Array(this.N);       // steps in the last interaction
+    this.tree = new Tree(this.N * 2);
+    this.epoch = 0;
+    this.serial = 0;                          // counts copy events, for colour drift
+    this.rng = new Rng(params.seed);
+    this.order = new Int32Array(this.N);
+    this.taken = new Int32Array(this.N).fill(-1);
+    this.tape = new Uint8Array(TAPE);
+    this.before = new Uint8Array(TAPE);
+    this.stats = { interactions: 0, steps: 0, copyEvents: 0 };
+  }
+
+  // One epoch: every program tries to pair with a random neighbour within `radius`
+  // (toroidal grid), each pair runs once, then background mutation is applied.
+  step() {
+    const { W, H, N, rng, order, taken, params } = this;
+    const R = params.radius, span = 2 * R + 1, ep = this.epoch;
+    this.stats = { interactions: 0, steps: 0, copyEvents: 0 };
+
+    for (let i = 0; i < N; i++) order[i] = i;
+    for (let i = N - 1; i > 0; i--) { const j = rng.int(i + 1); const t = order[i]; order[i] = order[j]; order[j] = t; }
+
+    for (let k = 0; k < N; k++) {
+      const a = order[k];
+      if (taken[a] === ep) continue;
+      let dx = 0, dy = 0;
+      while (dx === 0 && dy === 0) { dx = rng.int(span) - R; dy = rng.int(span) - R; }
+      const x = (a % W + dx + W) % W, y = ((a / W | 0) + dy + H) % H, b = y * W + x;
+      if (taken[b] === ep) continue;
+      taken[a] = ep; taken[b] = ep;
+      this.interact(a, b);
+    }
+
+    // Background mutation: on average mutationRate of all bytes get a random value.
+    const expected = this.data.length * params.mutationRate;
+    let m = Math.floor(expected);
+    if (rng.float() < expected - m) m++;
+    for (let k = 0; k < m; k++) this.data[rng.int(this.data.length)] = rng.u32() & 255;
+
+    this.epoch++;
+    if (this.epoch % 64 === 0) this.compactTree();
+  }
+
+  interact(a, b) {
+    const { data, tape, before, params } = this;
+    const oa = a * PROG, ob = b * PROG;
+    tape.set(data.subarray(oa, oa + PROG), 0);
+    tape.set(data.subarray(ob, ob + PROG), PROG);
+    before.set(tape);
+    const steps = run(tape, params.maxSteps);
+    data.set(tape.subarray(0, PROG), oa);
+    data.set(tape.subarray(PROG), ob);
+    this.act[a] = this.act[b] = Math.min(steps, 65535);
+    this.stats.interactions++;
+    this.stats.steps += steps;
+
+    // Lineage: if a half changed and now mostly matches its partner's old content
+    // (and matches that better than its own old content), it was overwritten by a copy.
+    const na = this.node[a], nb = this.node[b];
+    const ca = this.copiedFrom(tape, 0, before, PROG);
+    const cb = this.copiedFrom(tape, PROG, before, 0);
+    if (ca) this.node[a] = this.child(nb);
+    if (cb) this.node[b] = this.child(na);
+  }
+
+  copiedFrom(tape, off, before, otherOff) {
+    let changed = 0, sameOther = 0, sameSelf = 0;
+    for (let i = 0; i < PROG; i++) {
+      const v = tape[off + i];
+      if (v !== before[off + i]) changed++; else sameSelf++;
+      if (v === before[otherOff + i]) sameOther++;
+    }
+    return changed > 0 && sameOther >= this.params.copyThreshold && sameOther > sameSelf;
+  }
+
+  child(parent) {
+    this.stats.copyEvents++;
+    const s = ++this.serial;
+    const drift = ((hash32(s) % 1000) / 1000 - 0.5) * 14;
+    return this.tree.add(parent, this.epoch, this.tree.hue[parent] + drift);
+  }
+
+  // Drop nodes no living program descends from, and splice out dead nodes with a single
+  // child (they carry no branching information). Roots are always kept.
+  compactTree() {
+    const t = this.tree, M = t.size, N = this.N;
+    const live = new Int32Array(M), kids = new Int32Array(M), keep = new Uint8Array(M);
+    for (let i = 0; i < N; i++) live[this.node[i]]++;
+    for (let n = M - 1; n >= 0; n--) {
+      if (live[n] > 0 || kids[n] > 0) { keep[n] = 1; if (t.parent[n] >= 0) kids[t.parent[n]]++; }
+    }
+    const remap = new Int32Array(M).fill(-1);
+    const nt = new Tree(Math.max(1024, M));
+    for (let n = 0; n < M; n++) {
+      if (!keep[n]) continue;
+      let p = t.parent[n];
+      while (p >= 0 && live[p] === 0 && kids[p] === 1 && t.parent[p] >= 0) p = t.parent[p];
+      const id = nt.size++;
+      nt.parent[id] = p < 0 ? -1 : remap[p];
+      nt.born[id] = t.born[n]; nt.gen[id] = t.gen[n]; nt.hue[id] = t.hue[n];
+      remap[n] = id;
+    }
+    // Spliced nodes still need an id if a child points at them; they never do, by construction.
+    for (let i = 0; i < N; i++) this.node[i] = remap[this.node[i]];
+    this.tree = nt;
+  }
+
+  // ---------- measurements (cheap; no compression, so usable in the browser) ----------
+  census() {
+    const t = this.tree, M = t.size, N = this.N;
+    const live = new Int32Array(M), sub = new Int32Array(M), rootOf = new Int32Array(M);
+    for (let i = 0; i < N; i++) live[this.node[i]]++;
+    for (let n = 0; n < M; n++) rootOf[n] = t.parent[n] < 0 ? n : rootOf[t.parent[n]];
+    for (let n = M - 1; n >= 0; n--) { sub[n] += live[n]; if (t.parent[n] >= 0) sub[t.parent[n]] += sub[n]; }
+
+    let copied = 0;
+    for (let i = 0; i < N; i++) if (t.parent[this.node[i]] >= 0) copied++;
+
+    // Families: trees with more than one living member.
+    let families = 0, domRoot = -1, domSize = 0;
+    for (let n = 0; n < M; n++) {
+      if (t.parent[n] >= 0 || sub[n] < 2) continue;
+      families++;
+      if (sub[n] > domSize) { domSize = sub[n]; domRoot = n; }
+    }
+    // LUCA of the dominant family: the deepest node whose subtree holds the whole family.
+    let luca = -1;
+    if (domRoot >= 0) for (let n = domRoot; n < M; n++) if (rootOf[n] === domRoot && sub[n] === domSize) luca = n;
+
+    return {
+      epoch: this.epoch,
+      copiedShare: copied / N,
+      families,
+      dominantShare: domSize / N,
+      luca: luca < 0 ? null : {
+        born: t.born[luca], gen: t.gen[luca], hue: Math.round(t.hue[luca]),
+        isOriginal: t.parent[luca] < 0, alive: live[luca],
+      },
+      meanSteps: this.stats.interactions ? this.stats.steps / this.stats.interactions : 0,
+      copyEvents: this.stats.copyEvents,
+    };
+  }
+
+  // Shannon entropy of the byte distribution, in bits per byte.
+  entropy() {
+    const c = new Float64Array(256);
+    for (let i = 0; i < this.data.length; i++) c[this.data[i]]++;
+    let h = 0; const n = this.data.length;
+    for (let k = 0; k < 256; k++) if (c[k]) { const p = c[k] / n; h -= p * Math.log2(p); }
+    return h;
+  }
+
+  // Per-program family size, used for colouring.
+  familySizes() {
+    const t = this.tree, M = t.size;
+    const live = new Int32Array(M), sub = new Int32Array(M), rootOf = new Int32Array(M);
+    for (let i = 0; i < this.N; i++) live[this.node[i]]++;
+    for (let n = 0; n < M; n++) rootOf[n] = t.parent[n] < 0 ? n : rootOf[t.parent[n]];
+    for (let n = M - 1; n >= 0; n--) { sub[n] += live[n]; if (t.parent[n] >= 0) sub[t.parent[n]] += sub[n]; }
+    const fam = new Int32Array(this.N);
+    for (let i = 0; i < this.N; i++) fam[i] = sub[rootOf[this.node[i]]];
+    return fam;
+  }
+}
+
+// ---------- rendering to RGBA (shared by the PNG snapshots and the live view) ----------
+function hsl(h, s, l) {
+  h = (((h % 360) + 360) % 360) / 360;
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = (t) => { if (t < 0) t += 1; if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+  return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
+}
+
+// Fills `out` (W*H*4 RGBA) with the base image and, if given, `glow` with only the living colours.
+// Grey grain: programs that are no one's copy and have no copies. Colour: a family member.
+export function paint(soup, out, glow, minFamily = 8) {
+  const fam = soup.familySizes(), t = soup.tree, { data, node, act, N } = soup;
+  for (let i = 0; i < N; i++) {
+    const j = i * 4, o = i * PROG;
+    const a = Math.min(1, Math.log2(1 + act[i]) / 13);
+    if (fam[i] >= minFamily) {
+      const [r, g, b] = hsl(t.hue[node[i]], 0.78, 0.56);
+      const k = 0.35 + 0.65 * a;
+      out[j] = r * k; out[j + 1] = g * k; out[j + 2] = b * k; out[j + 3] = 255;
+      if (glow) { const gk = 0.2 + 0.8 * a; glow[j] = r * gk; glow[j + 1] = g * gk; glow[j + 2] = b * gk; glow[j + 3] = 255; }
+    } else {
+      const grain = (data[o] ^ data[o + 17] ^ data[o + 41]) & 63;
+      const v = 14 + grain * 0.45 + a * 22;
+      out[j] = v * 0.85; out[j + 1] = v * 0.95; out[j + 2] = v * 1.15 + 4; out[j + 3] = 255;
+      if (glow) { glow[j] = glow[j + 1] = glow[j + 2] = 0; glow[j + 3] = 255; }
+    }
+  }
+}
