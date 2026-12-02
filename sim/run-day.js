@@ -118,6 +118,11 @@ writeJSON(eventsPath, events);
 fs.mkdirSync(path.dirname(ckptPath), { recursive: true });
 fs.writeFileSync(ckptPath, zlib.gzipSync(encode(soup, { era: state.era, day, date }), { level: 6 }));
 
+// The day's family trees, reduced to their skeleton (see Soup.skeleton). Node ids are only
+// meaningful within one file: the tree is compacted as the soup runs.
+fs.mkdirSync(path.join(dataDir, "trees"), { recursive: true });
+fs.writeFileSync(path.join(dataDir, "trees", `day-${dayTag}.json`), JSON.stringify({ day, date, era: state.era, ...soup.skeleton() }) + "\n");
+
 const daysPath = path.join(dataDir, "days.json");
 const days = readJSON(daysPath, []);
 days.push({ day, date, era: state.era, epochStart: start, epochEnd: soup.epoch, seconds, final: last, snapshots: snaps });

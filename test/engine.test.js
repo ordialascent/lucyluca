@@ -80,3 +80,23 @@ test("tree compaction keeps every living program's lineage", () => {
   assert.equal(after.dominantShare, before.dominantShare);
   for (let i = 0; i < s.N; i++) assert.ok(s.node[i] >= 0 && s.node[i] < s.tree.size);
 });
+
+test("the tree skeleton keeps the root, the LUCA, branch points and tips", () => {
+  const s = new Soup({ ...small, W: 10, H: 10 });
+  const t = s.tree;
+  // Family A: root 0 -> 1 -> 2 (LUCA) -> {3 -> 4, 5}. Family B: root 6 -> 7. Node 8 is a loner.
+  for (const p of [-1, 0, 1, 2, 3, 2, -1, 6, -1]) t.add(p, 0, 0);
+  const at = { 4: 50, 5: 40, 7: 9, 8: 1 };
+  let i = 0;
+  for (const [n, k] of Object.entries(at)) for (let j = 0; j < k; j++) s.node[i++] = +n;
+  const sk = s.skeleton();
+  assert.equal(sk.families.length, 2);
+  const [a, b] = sk.families;
+  assert.equal(a.size, 90);
+  assert.equal(a.luca, 2);
+  assert.deepEqual(a.nodes.map((n) => [n[0], n[1], n[5]]), [[0, -1, 90], [2, 0, 90], [4, 2, 50], [5, 2, 40]]);
+  assert.equal(b.size, 9);
+  assert.deepEqual(b.nodes.map((n) => [n[0], n[1]]), [[6, -1], [7, 6]]);
+  // A high share threshold keeps only the main line: root, LUCA and the largest tip.
+  assert.equal(s.skeleton({ frac: 0.5 }).families[0].nodes.length, 3);
+});

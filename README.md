@@ -54,8 +54,9 @@ Within an era the rules, parameters and seed are frozen (`eras/era-N.json`).
    replaced every day, so the repository doesn't grow by megabytes daily.
 3. Runs one day: a fixed 4,096 epochs, so every day is reproducible.
 4. Records measurements (`data/metrics.jsonl`), snapshots (`data/snapshots/`), the day
-   summary (`data/days.json`) and milestones (`data/events.json`, detected by code against
-   criteria fixed in advance).
+   summary (`data/days.json`), the day's family trees (`data/trees/`, reduced to the root,
+   LUCA, branch points and tips of each large family) and milestones (`data/events.json`,
+   detected by code against criteria fixed in advance).
 5. Commits the records, saves the checkpoint and deploys the site to GitHub Pages.
 
 The lab notebook (`data/notebook/day-NNNN.md`) describes each day in plain words.
