@@ -7,5 +7,14 @@
     "run": 1,
     "epoch": 26752,
     "at": "2026-12-02T16:53:52.196Z"
+  },
+  {
+    "id": "spreading",
+    "title": "Spreading",
+    "text": "At least 5% of the soup consists of copies.",
+    "era": 0,
+    "run": 2,
+    "epoch": 284544,
+    "at": "2026-12-02T17:57:22.957Z"
   }
 ]
