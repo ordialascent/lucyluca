@@ -87,7 +87,14 @@ let shown = -1, liveVitals = null, missing = false;
 async function startPlayer() {
   if (!world) { badge("off", "Offline"); return; }
   if (!launched()) {
-    try { const r = await chunkFor(0); paintCanvas(r, 0); showVitals(r.vitals(0)); } catch {}
+    // The opening picture: from the stream once it is computed, else the saved picture of epoch 0.
+    try { const r = await chunkFor(0); paintCanvas(r, 0); showVitals(r.vitals(0)); }
+    catch {
+      const img = new Image();
+      img.onload = () => { base.width = glow.width = img.naturalWidth; base.height = glow.height = img.naturalHeight; base.getContext("2d").drawImage(img, 0, 0); glow.getContext("2d").clearRect(0, 0, glow.width, glow.height); render(ctx, canvas); };
+      img.src = "data/moments/the-soup.png";
+      $("f-epoch").textContent = "0"; $("f-copies").textContent = pct(0); $("f-families").textContent = "0";
+    }
     const tick = () => {
       const ms = Date.parse(world.launch) - Date.now();
       if (ms <= 0) { location.reload(); return; }
