@@ -63,7 +63,7 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 @media (max-width: 760px) { .vitals-row { --n: 2; } }
 @media (max-width: 480px) { .vitals-row { grid-auto-columns: 86%; } }
 figure { margin: 0; min-width: 0; }
-figcaption { font: 400 12px var(--mono); color: var(--muted); margin-bottom: 6px; }
+figcaption { font: 400 12px var(--mono); color: var(--muted); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 figcaption .unit { opacity: .7; }
 .chart { height: 150px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .chart svg { display: block; width: 100%; height: 100%; }
@@ -101,7 +101,8 @@ figcaption .unit { opacity: .7; }
 .card img { grid-row: 1 / 3; width: 96px; height: 54px; object-fit: cover; image-rendering: pixelated; border-radius: 4px; border: 1px solid var(--line); background: var(--bg); }
 .card .meta { display: flex; gap: 10px; font: 400 11.5px var(--mono); color: var(--muted); align-self: end; }
 .card .kind { letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
-.card .title { grid-column: 2; font: 500 15px/1.3 var(--body); align-self: start; }
+.card .title { grid-column: 2; font: 500 15px/1.3 var(--body); align-self: start; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .meta { min-width: 0; white-space: nowrap; overflow: hidden; }
 .card .arrow { grid-column: 3; grid-row: 1 / 3; color: var(--muted); font-size: 13px; }
 .card:not(:has(img)) { grid-template-columns: minmax(0, 1fr) auto; padding-left: 12px; }
 .card:not(:has(img)) .title { grid-column: 1; }
@@ -144,6 +145,10 @@ figcaption .unit { opacity: .7; }
 .foot details p:first-of-type { margin-top: 12px; }
 .foot b { font-weight: 500; color: var(--fg); }
 .foot .links { margin-top: 14px; }
+.glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 10px 0 0; max-width: 80ch; }
+.glossary dt { color: var(--fg); font: 500 12.5px/1.55 var(--mono); }
+.glossary dd { margin: 0; }
+@media (max-width: 560px) { .glossary { grid-template-columns: 1fr; gap: 2px; } .glossary dd { margin-bottom: 8px; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 
 @media (max-width: 640px) {

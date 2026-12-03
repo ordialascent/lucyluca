@@ -58,7 +58,16 @@
     <details>
       <summary>How it works</summary>
       <p>Each program is 64 bytes of code in BFF, a tiny language where code and data share one tape. Every epoch, each program pairs with a random neighbour. The two run together for up to 8,192 steps, and either can overwrite the other. A little random noise keeps arriving. There is no goal and no score.</p>
-      <p>A <b>copy</b> is a program that was overwritten with most of its neighbour's code. A <b>family</b> is every living program that descends from the same original, through copies. <b>High-order entropy</b> measures how much of the soup is repeated code: near zero for random noise, high when copies of a few programs fill it.</p>
+      <p>What the vital signs measure:</p>
+      <dl class="glossary">
+        <dt>Copies</dt><dd>The share of programs that were overwritten with most of a neighbour's code (at least 48 of their 64 bytes).</dd>
+        <dt>High-order entropy</dt><dd>How much of the soup is repeated code. It compares how varied the bytes are with how well the whole soup compresses: near zero for random noise, high when copies of a few programs fill it.</dd>
+        <dt>Distinct programs</dt><dd>How many different programs exist, byte for byte. It starts at 32,400 and falls as copies spread; a rise later means something is diversifying.</dd>
+        <dt>Steps per encounter</dt><dd>How long two programs run when they meet, on average (at most 8,192). New behaviour often shows up here first.</dd>
+        <dt>Strains</dt><dd>Groups of at least 8 programs with the same instructions, ignoring the filler bytes in between, whatever their ancestry. A program needs at least 8 instructions to count; a random one has about 2.5.</dd>
+        <dt>Families</dt><dd>Groups of at least 8 living programs that descend from the same original program, through copies.</dd>
+        <dt>Largest family</dt><dd>The share of the soup held by the biggest family.</dd>
+      </dl>
       <p>The world plays at two epochs per second for everyone at once. It never pauses, rewinds or restarts. When it goes quiet for good, it branches into a parallel universe with one thing changed. The recipe comes from <a href="https://arxiv.org/abs/2406.19108">Agüera y Arcas et al., 2024</a>.</p>
     </details>
     <p class="links"><a href="https://github.com/ordialascent/lucyluca">Details and data</a></p>
