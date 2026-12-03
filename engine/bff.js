@@ -262,11 +262,11 @@ export class Soup {
     let copied = 0;
     for (let i = 0; i < N; i++) if (t.parent[this.node[i]] >= 0) copied++;
 
-    // Families: trees with more than one living member.
+    // Families: trees with at least 8 living members, the same threshold the picture uses.
     let families = 0, domRoot = -1, domSize = 0;
     for (let n = 0; n < M; n++) {
       if (t.parent[n] >= 0 || sub[n] < 2) continue;
-      families++;
+      if (sub[n] >= 8) families++;
       if (sub[n] > domSize) { domSize = sub[n]; domRoot = n; }
     }
     // LUCA of the dominant family: the deepest node whose subtree holds the whole family.

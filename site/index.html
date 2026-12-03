@@ -38,16 +38,15 @@
   <section aria-labelledby="h-vitals">
     <div class="section-head">
       <h2 id="h-vitals">Vital signs</h2>
+      <div class="head-tools">
       <div class="seg" role="group" aria-label="Time range">
         <button type="button" data-range="event" aria-pressed="true">Since last event</button>
         <button type="button" data-range="all" aria-pressed="false">All time</button>
       </div>
+      <div class="pager"><button type="button" id="vitals-prev" aria-label="Previous vital signs">‹</button><button type="button" id="vitals-next" aria-label="More vital signs">›</button></div>
+      </div>
     </div>
-    <div class="charts">
-      <figure><figcaption>Share of the soup that is a copy</figcaption><div class="chart" id="chart-copies"></div></figure>
-      <figure><figcaption>Families</figcaption><div class="chart" id="chart-families"></div></figure>
-      <figure><figcaption>High-order entropy</figcaption><div class="chart" id="chart-hoe"></div></figure>
-    </div>
+    <div class="vitals-row" id="charts" tabindex="0" aria-label="Vital signs, scroll sideways for more"></div>
   </section>
 
   <section aria-labelledby="h-timeline">

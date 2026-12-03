@@ -31,7 +31,7 @@ function age(ms) {
 const when = (world, epoch) => new Date(timeOf(world, epoch)).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const world = await getJSON("data/world.json", null);
-const [timeline, eras, vitals] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl")]);
+const [timeline, eras, vitals, display] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl"), getJSON("data/display.json", {})]);
 const live = () => epochAt(world, Date.now());
 const launched = () => world?.launch && Date.now() >= Date.parse(world.launch);
 
@@ -140,6 +140,20 @@ function lineChart(el, points, { max, fmtY, color, marks = [] }) {
     <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="3" fill="${color}"/>
   </svg>`;
 }
+// Every vital sign we track. They sit in one row, most relevant first; the order lives in
+// data/display.json and changes as the world does. `live`: also shown in the live readout,
+// so the newest point can come straight from the stream.
+const CHARTS = {
+  copies: { label: "Share of the soup that is a copy", get: (v) => v.copiedShare, max: () => 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", live: true },
+  hoe: { label: "High-order entropy", get: (v) => v.highOrderEntropy, max: (m) => Math.max(1, m * 1.15), fmtY: (v) => v.toFixed(1), color: "#e9a55c" },
+  distinct: { label: "Distinct programs", get: (v) => v.distinct, fmtY: (v) => fmt(Math.round(v)), color: "#6fa8f0" },
+  steps: { label: "Steps per encounter", get: (v) => v.meanSteps, fmtY: (v) => fmt(Math.round(v)), color: "#c9a2e8", live: true },
+  strains: { label: "Strains", get: (v) => v.strains, fmtY: (v) => fmt(Math.round(v)), color: "#d6d27f" },
+  families: { label: "Families", get: (v) => v.families, fmtY: (v) => fmt(Math.round(v)), color: "#8fd0e8", live: true },
+  largest: { label: "Largest family", get: (v) => v.dominantShare, fmtY: (v) => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%", color: "#f08f8f", live: true },
+};
+const order = [...(display.vitals || []).filter((k) => CHARTS[k]), ...Object.keys(CHARTS).filter((k) => !(display.vitals || []).includes(k))];
+$("charts").innerHTML = order.map((k) => `<figure><figcaption>${CHARTS[k].label}</figcaption><div class="chart" id="chart-${k}"></div></figure>`).join("");
 function drawCharts() {
   const now = launched() ? live() : 0;
   const lastEvent = visibleEntries().find((e) => e.kind !== "start");
@@ -147,10 +161,18 @@ function drawCharts() {
   const pts = vitals.filter((v) => v.epoch <= now && v.epoch >= from);
   const tail = liveVitals && liveVitals.epoch > (pts.at(-1)?.epoch ?? -1) ? [liveVitals] : [];
   const marks = visibleEntries().filter((e) => e.kind !== "start").map((e) => ({ epoch: e.epoch, label: e.title, color: eraColourAt(e.epoch) }));
-  lineChart($("chart-copies"), [...pts, ...tail].map((v) => [v.epoch, v.copiedShare]), { max: 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", marks });
-  lineChart($("chart-families"), [...pts, ...tail].map((v) => [v.epoch, v.families]), { fmtY: (v) => fmt(Math.round(v)), color: "#7fb0f0", marks });
-  lineChart($("chart-hoe"), pts.map((v) => [v.epoch, v.highOrderEntropy]), { max: Math.max(1, ...pts.map((v) => v.highOrderEntropy)) * 1.15, fmtY: (v) => v.toFixed(1), color: "#e9a55c", marks });
+  for (const k of order) {
+    const c = CHARTS[k];
+    const points = [...pts, ...(c.live ? tail : [])].filter((v) => c.get(v) != null).map((v) => [v.epoch, c.get(v)]);
+    const top = Math.max(0, ...points.map((p) => p[1]));
+    lineChart($(`chart-${k}`), points, { max: c.max ? c.max(top) : undefined, fmtY: c.fmtY, color: c.color, marks });
+  }
 }
+const row = $("charts");
+const page = (dir) => row.scrollBy({ left: dir * (row.querySelector("figure")?.offsetWidth + 16 || 300), behavior: "smooth" });
+$("vitals-prev").onclick = () => page(-1);
+$("vitals-next").onclick = () => page(1);
+row.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { page(1); e.preventDefault(); } if (e.key === "ArrowLeft") { page(-1); e.preventDefault(); } });
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
   range = b.dataset.range;
   document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));

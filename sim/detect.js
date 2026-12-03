@@ -19,6 +19,12 @@ const CHECKS = [
     text: (a, b) => `A different family now leads: the one from cell ${b.leader} (${pct(b.dominantShare)} of the soup).` },
   { id: "new-ancestor", test: (a, b) => a.luca && b.luca && b.dominantShare >= 0.05 && a.leader === b.leader && a.luca.born !== b.luca.born,
     text: (a, b) => `The largest family's last common ancestor moved from epoch ${a.luca.born} to epoch ${b.luca.born}.` },
+  { id: "strains-change", test: (a, b) => Math.max(a.strains ?? 0, b.strains ?? 0) >= 10 && (b.strains >= a.strains * 1.5 || b.strains <= a.strains / 1.5),
+    text: (a, b) => `Strains went from ${a.strains} to ${b.strains}.` },
+  { id: "distinct-rise", test: (a, b) => a.distinct && b.distinct >= a.distinct * 1.25 && a.distinct < 0.9 * b.N,
+    text: (a, b) => `Distinct programs rose from ${a.distinct} to ${b.distinct}.` },
+  { id: "first-strain", test: (a, b, seen) => !seen.has("first-strain") && b.strains >= 1,
+    text: () => `For the first time, at least 8 programs share the same code.` },
   { id: "first-family", test: (a, b, seen) => !seen.has("first-family") && b.dominantShare * b.N >= 8,
     text: (a, b) => `For the first time, a family has at least 8 living members.` },
 ];
@@ -35,7 +41,7 @@ export function detect(history, seen) {
     // A change that is still unfolding would raise the same flag at every measurement: only
     // raise it again once the previous measurement no longer showed it.
     const p = history[history.length - 2], pa = history[Math.max(0, history.length - 2 - LAG)];
-    if (c.id !== "first-family" && p && pa && p !== pa && c.test(pa, p, seen)) continue;
+    if (!c.id.startsWith("first-") && p && pa && p !== pa && c.test(pa, p, seen)) continue;
     seen.add(c.id);
     out.push({ epoch: b.epoch, id: c.id, text: c.text(a, b) });
   }

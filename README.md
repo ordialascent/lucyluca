@@ -25,7 +25,12 @@ There is no fitness function, no energy and nothing that rewards copying. The re
 **Families.** When a program changes and now mostly matches its partner's old code (at least 48
 of 64 bytes, and closer to the partner than to its own old self), it is recorded as a copy of
 that partner. That gives every program a lineage; a family is everything descended from one
-original program.
+original program, counted from 8 living members up.
+
+**Strains.** Programs grouped by what they are, whatever their ancestry: the same sequence of
+instructions, ignoring the no-op bytes in between. Programs with fewer than 8 instructions belong
+to no strain (a random program has about 2.5), and strains are counted from 8 members up
+(`engine/strains.js`).
 
 ## Live, for everyone at once
 
@@ -48,7 +53,8 @@ from the nearest checkpoint.
 | File | What it holds |
 |---|---|
 | `data/world.json` | Launch time, pace, and every universe with its laws |
-| `data/vitals.jsonl` | Vital signs every 256 epochs: share of copies, families, largest family, high-order entropy, steps per encounter, the five largest families |
+| `data/vitals.jsonl` | Vital signs every 256 epochs: share of copies, families, largest family, strains, distinct programs, high-order entropy, steps per encounter, the five largest families |
+| `data/display.json` | The order of the vital signs on the site, most relevant first |
 | `data/flags.jsonl` | Sudden changes in the vital signs, raised by code (`sim/detect.js`) |
 | `data/timeline.json` | Events, milestones and branches, as shown on the site |
 | `data/eras.json` | Eras, drawn in hindsight and redrawn when the bigger picture changes |

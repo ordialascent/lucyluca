@@ -52,8 +52,16 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; padding: 7px 10px; font-size: 12px; color: var(--muted); }
 .seg button[aria-pressed="true"] { color: var(--fg); background: #15212c; }
-.charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-@media (max-width: 860px) { .charts { grid-template-columns: 1fr; } }
+.head-tools { display: flex; gap: 10px; align-items: center; }
+.pager { display: inline-flex; gap: 6px; }
+.pager button { width: 32px; padding: 6px 0; font-size: 15px; }
+/* One row of charts, scrolled sideways: four in view on wide screens, then three, two, one. */
+.vitals-row { --n: 4; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--n) - 1) * 16px) / var(--n)); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.vitals-row figure { scroll-snap-align: start; }
+.vitals-row:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
+@media (max-width: 1000px) { .vitals-row { --n: 3; } }
+@media (max-width: 760px) { .vitals-row { --n: 2; } }
+@media (max-width: 480px) { .vitals-row { grid-auto-columns: 86%; } }
 figure { margin: 0; min-width: 0; }
 figcaption { font: 400 12px var(--mono); color: var(--muted); margin-bottom: 6px; }
 figcaption .unit { opacity: .7; }

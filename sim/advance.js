@@ -19,6 +19,7 @@ import { Soup } from "../engine/bff.js";
 import { encode, decode } from "../engine/checkpoint.js";
 import { attachParallel } from "../engine/parallel.js";
 import { familyCensus } from "../engine/families.js";
+import { strainCensus } from "../engine/strains.js";
 import { cellCodes, ChunkWriter } from "../engine/stream.js";
 import { epochAt, chunkOf } from "../engine/clock.js";
 import { detect, HISTORY } from "./detect.js";
@@ -116,7 +117,7 @@ if (pending) {
 // High-order entropy: Shannon entropy minus compressed bits per byte. Random noise scores near 0;
 // a soup full of copies of a few programs scores high.
 function measure() {
-  const c = soup.census(), fam = familyCensus(soup, { top: 5 });
+  const c = soup.census(), fam = familyCensus(soup, { top: 5 }), st = strainCensus(soup);
   const h = soup.entropy();
   const z = (zlib.brotliCompressSync(soup.data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }).length * 8) / soup.data.length;
   return {
@@ -124,6 +125,7 @@ function measure() {
     copiedShare: +c.copiedShare.toFixed(5), families: c.families, dominantShare: +c.dominantShare.toFixed(5),
     leader: fam.top.length ? fam.top[0][0] : null, top: fam.top,
     highOrderEntropy: +(h - z).toFixed(4), entropy: +h.toFixed(4),
+    distinct: st.distinct, strains: st.strains, largestStrain: +st.largestStrain.toFixed(5),
     meanSteps: Math.round(c.meanSteps), copyEvents: c.copyEvents, luca: c.luca,
   };
 }
