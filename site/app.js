@@ -28,6 +28,8 @@ function age(ms) {
   const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m % 60}m`;
 }
+// A countdown: 00:42:13
+const hms = (ms) => { const t = Math.ceil(ms / 1000), p2 = (n) => String(n).padStart(2, "0"); return `${p2(Math.floor(t / 3600))}:${p2(Math.floor(t / 60) % 60)}:${p2(t % 60)}`; };
 const when = (world, epoch) => new Date(timeOf(world, epoch)).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const world = await getJSON("data/world.json", null);
@@ -89,9 +91,11 @@ async function startPlayer() {
     const tick = () => {
       const ms = Date.parse(world.launch) - Date.now();
       if (ms <= 0) { location.reload(); return; }
-      badge("soon", world.launch ? `Starts in ${age(ms + 59999)}` : "Starting soon");
-      $("f-age").textContent = "Not yet";
-      setTimeout(tick, 1000);
+      const left = world.launch ? hms(ms) : null;
+      badge("soon", left ? `Starts in ${left}` : "Starting soon");
+      $("f-age-label").textContent = "Starts in";
+      $("f-age").textContent = left || "Soon";
+      setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
     };
     tick();
     return;
