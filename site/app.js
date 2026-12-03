@@ -33,7 +33,7 @@ const hms = (ms) => { const t = Math.ceil(ms / 1000), p2 = (n) => String(n).padS
 const when = (world, epoch) => new Date(timeOf(world, epoch)).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const world = await getJSON("data/world.json", null);
-const [timeline, eras, vitals, display] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl"), getJSON("data/display.json", {})]);
+const [timeline, eras, vitals, display, specimens] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl"), getJSON("data/display.json", {}), getJSON("data/specimens.json", { specimens: [] })]);
 const live = () => epochAt(world, Date.now());
 const launched = () => world?.launch && Date.now() >= Date.parse(world.launch);
 
@@ -88,7 +88,7 @@ async function startPlayer() {
   if (!world) { badge("off", "Offline"); return; }
   if (!launched()) {
     // The opening picture: from the stream once it is computed, else the saved picture of epoch 0.
-    try { const r = await chunkFor(0); paintCanvas(r, 0); showVitals(r.vitals(0)); }
+    try { const r = await chunkFor(0); paintCanvas(r, 0); showVitals(r.vitals(0)); drawSpecimens(r.header.strains || []); }
     catch {
       const img = new Image();
       img.onload = () => { base.width = glow.width = img.naturalWidth; base.height = glow.height = img.naturalHeight; base.getContext("2d").drawImage(img, 0, 0); glow.getContext("2d").clearRect(0, 0, glow.width, glow.height); render(ctx, canvas); };
@@ -115,6 +115,7 @@ async function startPlayer() {
         const r = await chunkFor(next);
         paintCanvas(r, next - r.from);
         showVitals(r.vitals(next - r.from));
+        drawSpecimens(r.header.strains || []);
         shown = next; missing = false;
         badge("live", "Live");
         if (next - r.from > world.chunk * 0.6) chunkFor(r.from + world.chunk).catch(() => {});
@@ -274,6 +275,49 @@ $("timeline").addEventListener("click", (ev) => {
   if (e) openEra(eras.find((x) => x.id === e.dataset.era));
 });
 
+// ---------------- specimens ----------------
+// Three programs worth a look: the ones picked and described (data/specimens.json, pinned first),
+// then the largest strains right now (from the stream), named once someone has described them.
+const OP_CLASS = { 60: "h0", 62: "h0", 123: "h1", 125: "h1", 43: "math", 45: "math", 46: "copy", 44: "copy", 91: "loop", 93: "loop" };
+const OP_TEXT = { h0: "< > move the first head", h1: "{ } move the second head", math: "+ − change a byte", copy: ". , copy a byte between the heads", loop: "[ ] loop" };
+const bytesOf = (hex) => Array.from({ length: hex.length / 2 }, (_, i) => parseInt(hex.substr(i * 2, 2), 16));
+const tiles = (hex) => `<span class="tiles" aria-hidden="true">${bytesOf(hex).map((b) => `<i class="${OP_CLASS[b] || "nop"}"></i>`).join("")}</span>`;
+const codeText = (hex) => bytesOf(hex).map((b) => (OP_CLASS[b] ? String.fromCharCode(b) : "·")).join("");
+let specKey = "", shownSpecimens = [];
+function drawSpecimens(strains) {
+  const now = launched() ? live() : 0;
+  const named = new Map((specimens.specimens || []).map((s) => [s.strain, s]));
+  const pinned = (specimens.specimens || []).filter((s) => s.pin && (s.since ?? 0) <= now);
+  const counts = new Map(strains.map((s) => [s.id, s.count]));
+  const list = [
+    ...pinned.map((s) => ({ ...s, count: counts.get(s.strain) })),
+    ...strains.filter((s) => !pinned.some((p) => p.strain === s.id)).map((s) => ({ strain: s.id, code: s.code, count: s.count, ...(named.get(s.id) || {}) })),
+  ].slice(0, 3);
+  const key = JSON.stringify(list.map((s) => [s.strain, s.count, s.name]));
+  if (key === specKey) return;
+  specKey = key; shownSpecimens = list;
+  $("specimens").innerHTML = list.length ? list.map((s, i) => `<button class="spec" type="button" data-spec="${i}">
+      ${tiles(s.code)}
+      <span class="spec-text"><span class="spec-name">${esc(s.name || "Unnamed strain")}</span>
+      <span class="spec-line">${esc(s.line || "Not described yet")}</span>
+      <span class="spec-count">${s.count ? `${fmt(s.count)} alive` : "rare now"}</span></span>
+      <code class="spec-code">${esc(codeText(s.code))}</code></button>`).join("")
+    : `<p class="small">No program stands out yet. Once at least 8 programs share the same code, the largest groups show up here.</p>`;
+}
+$("specimens").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-spec]"); if (!b) return;
+  const s = shownSpecimens[+b.dataset.spec]; if (!s) return;
+  const ops = bytesOf(s.code).filter((x) => OP_CLASS[x]).length;
+  const legend = Object.entries(OP_TEXT).map(([k, t]) => `<span><i class="${k}"></i>${esc(t)}</span>`).join("") + `<span><i class="nop"></i>anything else does nothing</span>`;
+  openSheet({
+    kind: "Specimen", title: s.name || "Unnamed strain", whenText: `Strain ${s.strain}`,
+    media: `<div class="spec-big">${tiles(s.code)}<code class="spec-code">${esc(codeText(s.code))}</code><p class="legend">${legend}</p></div>`,
+    body: s.text || "Nobody has looked closely at this one yet. It is one of the largest groups of programs that share the same code right now.",
+    stats: [["Alive", s.count ? fmt(s.count) : "rare now"], ["Instructions", `${ops} of 64 bytes`], ...(s.since != null ? [["First seen", `epoch ${fmt(s.since)}`]] : [])],
+    more: s.more,
+  });
+});
+
 // ---------------- details ----------------
 function md(src = "") {
   const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
@@ -351,6 +395,7 @@ if (world) { drawCharts(); setInterval(() => { drawCharts(); drawTimeline(); cou
 // New entries and fresh records are published while the page is open: pick them up now and then.
 const refill = (arr, fresh) => { if (fresh.length) arr.splice(0, arr.length, ...fresh); };
 setInterval(async () => {
-  const [t, e, v] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl")]);
+  const [t, e, v, sp] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl"), getJSON("data/specimens.json", null)]);
   refill(timeline, t); refill(eras, e); refill(vitals, v);
+  if (sp) { specimens.specimens = sp.specimens || []; specKey = ""; }
 }, 300000);
