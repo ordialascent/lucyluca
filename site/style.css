@@ -77,6 +77,63 @@ figcaption .unit { opacity: .7; }
 .badge[data-mode="replay"] { color: var(--amber); }
 @keyframes pulse { 50% { opacity: .35; } }
 
+/* Specimens: three programs worth a look. Tiles show the 64 bytes, coloured by instruction. */
+.specimens { --n: 3; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--n) - 1) * 16px) / var(--n)); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.specimens > * { scroll-snap-align: start; }
+.specimens.empty-row { display: block; }
+.specimens:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
+@media (max-width: 1000px) { .specimens { --n: 2; } }
+@media (max-width: 640px) { .specimens { grid-auto-columns: 86%; } }
+.spec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; text-align: left; padding: 12px; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.spec:hover { border-color: #33475a; }
+.tiles { --s: 15px; display: grid; grid-template-columns: repeat(8, var(--s)); grid-auto-rows: var(--s); gap: 2px; }
+.tiles i { display: grid; place-items: center; border-radius: 2px; background: #1a2530; color: var(--bg); font: 500 calc(var(--s) * .72)/1 var(--mono); font-style: normal; }
+.tiles i.nop { color: #3a4855; }
+.tiles .h0, .legend .h0 { background: #6fa8f0; } .tiles .h1, .legend .h1 { background: #7fd6c2; }
+.tiles .math, .legend .math { background: #e9a55c; } .tiles .copy, .legend .copy { background: #f08f8f; }
+.tiles .loop, .legend .loop { background: #c9a2e8; } .legend .nop { background: #1a2530; border: 1px solid var(--line); }
+.spec-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.spec-name { font: 500 16px/1.25 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spec-line { color: var(--muted); font-size: 13.5px; }
+.spec-count { font: 400 11.5px var(--mono); color: var(--muted); margin-top: 4px; }
+.spec-big { display: grid; gap: 12px; }
+.spec-big .tiles { --s: min(36px, calc((100vw - 120px) / 8)); gap: 3px; }
+.runner { display: grid; gap: 10px; }
+.tape { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 640px) { .tape { grid-template-columns: 1fr; } }
+.half { display: grid; gap: 4px; min-width: 0; }
+.half-label { font: 400 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.tt { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.tt i { position: relative; aspect-ratio: 1; display: grid; place-items: center; border-radius: 2px; background: #1a2530; color: var(--bg); font: 500 clamp(11px, 3.4vw, 15px)/1 var(--mono); font-style: normal; }
+.tt i.nop { color: #3a4855; }
+.tt .h0 { background: #6fa8f0; } .tt .h1 { background: #7fd6c2; } .tt .math { background: #e9a55c; } .tt .copy { background: #f08f8f; } .tt .loop { background: #c9a2e8; }
+.tt i.ch { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.tt i.ip { outline: 2px solid #fff; outline-offset: 0; z-index: 1; }
+.tt i.w { animation: wrote .35s ease-out; }
+@keyframes wrote { from { box-shadow: 0 0 0 3px #ffffffcc; } }
+.tt i.h0m::before, .tt i.h1m::after { position: absolute; font: 600 9px/1 var(--mono); padding: 1px 2px; border-radius: 2px; color: var(--bg); }
+.tt i.h0m::before { content: "1"; top: -4px; left: -4px; background: #ffd76a; }
+.tt i.h1m::after { content: "2"; bottom: -4px; right: -4px; background: #ff9ad5; }
+.m1, .m2 { font: 600 10px/1 var(--mono); padding: 1px 3px; border-radius: 2px; color: var(--bg); }
+.m1 { background: #ffd76a; } .m2 { background: #ff9ad5; }
+.run-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.run-bar button { padding: 7px 10px; font-size: 12px; }
+.speed { display: inline-flex; align-items: center; gap: 8px; font: 400 12px var(--mono); color: var(--muted); }
+.speed input { width: 110px; accent-color: var(--amber); }
+.full-code { display: grid; gap: 4px; }
+.full-code code { font: 400 13px/1.6 var(--mono); color: #4a5866; word-break: break-all; letter-spacing: .04em; }
+.full-code code.hex { word-break: normal; font-size: 11.5px; color: var(--muted); letter-spacing: 0; word-spacing: .2em; }
+.full-code b { font-weight: 500; }
+.full-code .h0 { color: #6fa8f0; } .full-code .h1 { color: #7fd6c2; } .full-code .math { color: #e9a55c; } .full-code .copy { color: #f08f8f; } .full-code .loop { color: #c9a2e8; }
+.fc-label { display: flex; align-items: center; gap: 8px; font: 400 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.copy-btn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 5px; border-radius: 4px; color: var(--muted); background: transparent; border: 1px solid transparent; font: 400 11px var(--mono); letter-spacing: 0; text-transform: none; }
+.copy-btn:hover { color: var(--fg); border-color: var(--line); }
+.copy-btn .copied { display: none; color: var(--good); }
+.copy-btn.done .copied { display: inline; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font: 400 12px var(--mono); color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
 /* Timeline: newest at the top. Column 1: eras, column 2: the line, column 3: entries. */
 .tl { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: 30px 36px minmax(0, 1fr); column-gap: 10px; }
 .tl .row { grid-column: 2 / 4; display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px 0; position: relative; }
@@ -150,6 +207,8 @@ figcaption .unit { opacity: .7; }
 .glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 10px 0 0; max-width: 80ch; }
 .glossary dt { color: var(--fg); font: 500 12.5px/1.55 var(--mono); }
 .glossary dd { margin: 0; }
+.glossary code { font: 12.5px var(--mono); color: var(--fg); }
+.glossary.ops dt { min-width: 3ch; }
 @media (max-width: 560px) { .glossary { grid-template-columns: 1fr; gap: 2px; } .glossary dd { margin-bottom: 8px; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 

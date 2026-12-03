@@ -107,7 +107,7 @@ if (pending) {
   while (soup.epoch < F) soup.step();
   for (const f of fs.readdirSync(dirs.stream)) if (parseInt(f, 10) >= F) fs.rmSync(path.join(dirs.stream, f));
   for (const e of checkpoints()) if (e > F) fs.rmSync(path.join(dirs.ckpt, `${pad(e)}.bin.gz`));
-  for (const p of [vitalsPath, flagsPath]) {
+  for (const p of [vitalsPath, flagsPath, path.join(dataDir, "strains.jsonl")]) {
     const keep = lines(p).filter((l) => l.epoch <= F);
     fs.writeFileSync(p, keep.map((l) => JSON.stringify(l) + "\n").join(""));
   }
@@ -153,7 +153,9 @@ while (soup.epoch < target) {
     console.log(`Epoch ${from}: branch ${u.n} begins`);
   }
   if (from % hourEpochs === 0) fs.writeFileSync(path.join(dirs.ckpt, `${pad(from)}.bin.gz`), gz(encode(soup, { universe, stats: soup.stats, flashed })));
-  const w = new ChunkWriter({ from, W: soup.W, H: soup.H, universe });
+  const top = strainCensus(soup, { top: 5 }).top;
+  const w = new ChunkWriter({ from, W: soup.W, H: soup.H, universe, strains: top });
+  if (from % (C * 2) === 0 && top.length) fs.appendFileSync(path.join(dataDir, "strains.jsonl"), JSON.stringify({ epoch: from, universe, top }) + "\n");
   const vit = [], flg = [];
   for (let k = 0; k < C; k++) {
     if (k > 0) { flashed = []; soup.step(); }

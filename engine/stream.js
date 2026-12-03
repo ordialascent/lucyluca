@@ -49,8 +49,9 @@ export const readVitals = (v, epoch) => ({
 });
 
 export class ChunkWriter {
-  constructor({ from, W, H, universe = 0 }) {
-    this.from = from; this.W = W; this.H = H; this.N = W * H; this.universe = universe;
+  // strains: the largest strains at `from` (see engine/strains.js), shown as specimens.
+  constructor({ from, W, H, universe = 0, strains = [] }) {
+    this.from = from; this.W = W; this.H = H; this.N = W * H; this.universe = universe; this.strains = strains;
     this.idx = this.N > 65536 ? 4 : 2;
     this.prev = null; this.parts = []; this.vitals = []; this.count = 0;
   }
@@ -74,7 +75,7 @@ export class ChunkWriter {
   }
   bytes() {
     const header = new TextEncoder().encode(JSON.stringify({
-      from: this.from, count: this.count, W: this.W, H: this.H, idx: this.idx, universe: this.universe, vitals: this.vitals,
+      from: this.from, count: this.count, W: this.W, H: this.H, idx: this.idx, universe: this.universe, vitals: this.vitals, strains: this.strains,
     }));
     let size = 12 + header.length;
     for (const p of this.parts) size += p.length;
