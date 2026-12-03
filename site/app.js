@@ -34,7 +34,11 @@ const hms = (ms) => { const t = Math.ceil(ms / 1000), p2 = (n) => String(n).padS
 const when = (world, epoch) => new Date(timeOf(world, epoch)).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const world = await getJSON("data/world.json", null);
-const [timeline, eras, vitals, display, specimens] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl"), getJSON("data/display.json", {}), getJSON("data/specimens.json", { specimens: [] })]);
+const [timeline, eras, vitals, display, specimens, strainLog] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl"), getJSON("data/display.json", {}), getJSON("data/specimens.json", { specimens: [] }),
+  Promise.all([getLines("data/strains-backfill.jsonl"), getLines("data/strains.jsonl")]).then(([a, b]) => [...a, ...b].sort((x, y) => x.epoch - y.epoch))]);
+// The largest strains at an epoch: from the stream chunk, or (for stretches recorded before
+// chunks carried them) the latest entry of the strain record at or before it.
+const strainsAt = (header, epoch) => header.strains ?? (strainLog.filter((e) => e.epoch <= epoch).pop()?.top || []);
 const live = () => epochAt(world, Date.now());
 const launched = () => world?.launch && Date.now() >= Date.parse(world.launch);
 
@@ -89,7 +93,7 @@ async function startPlayer() {
   if (!world) { badge("off", "Offline"); return; }
   if (!launched()) {
     // The opening picture: from the stream once it is computed, else the saved picture of epoch 0.
-    try { const r = await chunkFor(0); paintCanvas(r, 0); showVitals(r.vitals(0)); drawSpecimens(r.header.strains || []); }
+    try { const r = await chunkFor(0); paintCanvas(r, 0); showVitals(r.vitals(0)); drawSpecimens(strainsAt(r.header, 0)); }
     catch {
       const img = new Image();
       img.onload = () => { base.width = glow.width = img.naturalWidth; base.height = glow.height = img.naturalHeight; base.getContext("2d").drawImage(img, 0, 0); glow.getContext("2d").clearRect(0, 0, glow.width, glow.height); render(ctx, canvas); };
@@ -116,7 +120,7 @@ async function startPlayer() {
         const r = await chunkFor(next);
         paintCanvas(r, next - r.from);
         showVitals(r.vitals(next - r.from));
-        drawSpecimens(r.header.strains || []);
+        drawSpecimens(strainsAt(r.header, next));
         shown = next; missing = false;
         badge("live", "Live");
         if (next - r.from > world.chunk * 0.6) chunkFor(r.from + world.chunk).catch(() => {});

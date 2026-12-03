@@ -55,6 +55,7 @@ from the nearest checkpoint.
 | `data/world.json` | Launch time, pace, and every universe with its laws |
 | `data/vitals.jsonl` | Vital signs every 256 epochs: share of copies, families, largest family, strains, distinct programs, high-order entropy, steps per encounter, the five largest families |
 | `data/strains.jsonl` | The five largest strains every 2,400 epochs, with one member's code |
+| `data/strains-backfill.jsonl` | The same, once an hour, for epochs 0–72,000 (computed before strains were recorded) |
 | `data/specimens.json` | Programs picked and described for the Specimens section |
 | `data/display.json` | The order of the vital signs on the site, most relevant first |
 | `data/flags.jsonl` | Sudden changes in the vital signs, raised by code (`sim/detect.js`) |
