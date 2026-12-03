@@ -6,7 +6,8 @@ const fmt = (n) => Number(n).toLocaleString("en-US");
 const pct = (x) => (x * 100 < 10 ? (x * 100).toFixed(2) : (x * 100).toFixed(1)) + "%";
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const pad = (e) => String(e).padStart(10, "0");
-const ERA_COLOURS = ["#7fd6c2", "#e9a55c", "#c9a2e8", "#7fb0f0", "#f08f8f", "#d6d27f"];
+// Two colours that stay apart for most kinds of colour blindness; neighbouring eras alternate.
+const ERA_COLOURS = ["#6fa8f0", "#e9a55c"];
 
 async function getJSON(url, fallback) {
   try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? await r.json() : fallback; } catch { return fallback; }
@@ -169,11 +170,11 @@ const eraColourAt = (epoch) => { const e = eraAt(epoch); return e ? eraColour(e)
 // A branch: the old line carries straight on and fades out; the new line swings out to one side
 // (alternating left and right) and curves back to the centre above it.
 function forkSvg(id, side) {
-  const x = side > 0 ? 50 : 10;
+  const x = side > 0 ? 56 : 4;
   return `<svg class="fork" viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id="fade-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="0"><stop offset="0" style="stop-color:var(--below);stop-opacity:.9"/><stop offset=".9" style="stop-color:var(--below);stop-opacity:0"/></linearGradient></defs>
-    <path d="M30 100 L30 6" stroke="url(#fade-${id})" stroke-width="2" stroke-dasharray="2 4" fill="none" vector-effect="non-scaling-stroke"/>
-    <path d="M30 100 C30 84 ${x} 86 ${x} 66 L${x} 36 C${x} 16 30 18 30 0" stroke="var(--c)" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+    <defs><linearGradient id="fade-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="0"><stop offset="0" style="stop-color:var(--below);stop-opacity:1"/><stop offset=".8" style="stop-color:var(--below);stop-opacity:0"/></linearGradient></defs>
+    <path d="M30 100 L30 0" stroke="url(#fade-${id})" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+    <path d="M30 100 C30 62 ${x} 72 ${x} 50 C${x} 28 30 38 30 0" stroke="var(--c)" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
   </svg>`;
 }
 
@@ -211,7 +212,21 @@ function drawTimeline() {
     return `<li class="era" style="grid-row:${Math.min(...inEra)} / ${Math.max(...inEra) + 1};--ec:${eraColour(era)}"><button type="button" data-era="${esc(era.id)}"><span>${esc(era.name)}</span></button></li>`;
   });
   $("timeline").innerHTML = html.join("") + bands.join("");
+  fitForks();
 }
+// A fork spans the whole gap from the branch's dot up to the dot above it, so it has room to curve.
+function fitForks() {
+  for (const row of document.querySelectorAll(".tl .k-branch")) {
+    const above = row.previousElementSibling, svg = row.querySelector(".fork");
+    if (!above || !svg) continue;
+    above.classList.add("pre-branch");
+    const rail = row.querySelector(".rail").getBoundingClientRect();
+    const a = above.querySelector(".dot").getBoundingClientRect(), b = row.querySelector(".dot").getBoundingClientRect();
+    const top = a.top + a.height / 2 - rail.top, bottom = b.top + b.height / 2 - rail.top;
+    svg.style.top = `${top}px`; svg.style.height = `${bottom - top}px`;
+  }
+}
+addEventListener("resize", fitForks);
 $("timeline").addEventListener("click", (ev) => {
   const c = ev.target.closest("[data-entry]"), e = ev.target.closest("[data-era]");
   if (c) openEntry(timeline.find((x) => x.id === c.dataset.entry));
