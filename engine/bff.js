@@ -62,6 +62,48 @@ export function run(t, maxSteps) {
   return steps;
 }
 
+// The same interpreter, one step at a time, for watching a run (the site's "Run it"). It is never
+// used by the world itself; a test checks it gives exactly what run() gives.
+export class Stepper {
+  constructor(tape, maxSteps = 8192) { this.t = tape; this.max = maxSteps; this.ip = 0; this.h0 = 0; this.h1 = 0; this.steps = 0; this.done = false; this.wrote = -1; }
+  // One step. Returns false once the run is over.
+  step() {
+    const t = this.t;
+    this.wrote = -1;
+    if (this.done || this.ip >= TAPE || this.steps >= this.max) { this.done = true; return false; }
+    this.steps++;
+    switch (t[this.ip]) {
+      case 60: this.h0 = (this.h0 + 127) & 127; break;
+      case 62: this.h0 = (this.h0 + 1) & 127; break;
+      case 123: this.h1 = (this.h1 + 127) & 127; break;
+      case 125: this.h1 = (this.h1 + 1) & 127; break;
+      case 45: t[this.h0] = (t[this.h0] + 255) & 255; this.wrote = this.h0; break;
+      case 43: t[this.h0] = (t[this.h0] + 1) & 255; this.wrote = this.h0; break;
+      case 46: t[this.h1] = t[this.h0]; this.wrote = this.h1; break;
+      case 44: t[this.h0] = t[this.h1]; this.wrote = this.h0; break;
+      case 91:
+        if (t[this.h0] === 0) {
+          let d = 1, j = this.ip + 1;
+          for (; j < TAPE; j++) { const c = t[j]; if (c === 91) d++; else if (c === 93 && --d === 0) break; }
+          if (j >= TAPE) { this.done = true; return false; }
+          this.ip = j;
+        }
+        break;
+      case 93:
+        if (t[this.h0] !== 0) {
+          let d = 1, j = this.ip - 1;
+          for (; j >= 0; j--) { const c = t[j]; if (c === 93) d++; else if (c === 91 && --d === 0) break; }
+          if (j < 0) { this.done = true; return false; }
+          this.ip = j;
+        }
+        break;
+    }
+    this.ip++;
+    if (this.ip >= TAPE || this.steps >= this.max) this.done = true;
+    return true;
+  }
+}
+
 // One interaction: programs a and b are joined into a tape, run, and split back into `data`.
 // Returns (steps << 2) | copied, where copied bit 0 means a became a copy of b, bit 1 the reverse.
 // Pure apart from writing a's and b's bytes, so disjoint pairs can run in any order or in parallel.

@@ -118,3 +118,19 @@ test("the tree skeleton keeps the root, the LUCA, branch points and tips", () =>
   // A high share threshold keeps only the main line: root, LUCA and the largest tip.
   assert.equal(s.skeleton({ frac: 0.5 }).families[0].nodes.length, 3);
 });
+
+test("the step-by-step runner gives exactly what run() gives", async () => {
+  const { Stepper, Rng } = await import("../engine/bff.js");
+  const rng = new Rng(99);
+  const copier = "[[{.>]-]";
+  for (let trial = 0; trial < 300; trial++) {
+    const a = new Uint8Array(TAPE).map(() => rng.u32() & 255);
+    if (trial % 3 === 0) for (let i = 0; i < copier.length; i++) a[i + (trial % 40)] = copier.charCodeAt(i);
+    const b = a.slice();
+    const steps = run(a, 2000);
+    const s = new Stepper(b, 2000);
+    while (s.step());
+    assert.equal(s.steps, steps);
+    assert.deepEqual(b, a);
+  }
+});

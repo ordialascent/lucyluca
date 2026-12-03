@@ -1,4 +1,5 @@
 import { ChunkReader, colourise } from "./engine/stream.js";
+import { Stepper, Rng } from "./engine/bff.js";
 import { epochAt, timeOf, chunkOf } from "./engine/clock.js";
 
 const $ = (id) => document.getElementById(id);
@@ -307,14 +308,73 @@ $("specimens").addEventListener("click", (e) => {
   const legend = Object.entries(OP_TEXT).map(([k, t]) => `<span><i class="${k}"></i>${esc(t)}</span>`).join("") + `<span><i class="nop"></i>anything else does nothing</span>`;
   openSheet({
     kind: "Specimen", title: s.name || "Unnamed strain", whenText: `Strain ${s.strain}`,
-    media: `<div class="spec-big">${tiles(s.code)}<p class="legend">${legend}</p>
+    media: `<div class="spec-big">${runnerHtml()}<p class="legend">${legend}</p>
       <div class="full-code"><span class="fc-label">Code ${copyBtn(codeText(s.code), "code")}</span><code>${bytesOf(s.code).map((b) => OP_CLASS[b] ? `<b class="${OP_CLASS[b]}">${esc(String.fromCharCode(b))}</b>` : "·").join("")}</code>
       <span class="fc-label">Bytes ${copyBtn(s.code.match(/../g).join(" "), "bytes")}</span><code class="hex">${s.code.match(/../g).join(" ")}</code></div></div>`,
     body: s.text || "Nobody has looked closely at this one yet. It is one of the largest groups of programs that share the same code right now.",
     stats: [["Alive", s.count ? fmt(s.count) : "rare now"], ["Instructions", `${ops} of 64 bytes`], ...(s.since != null ? [["First seen", `epoch ${fmt(s.since)}`]] : [])],
     more: s.more,
   });
+  startRunner(s);
 });
+
+// "Run it": the program meets a neighbour, step by step, exactly as in the soup. The two are joined
+// into one 128-byte tape; reading starts at byte 0 and runs on into the neighbour's half.
+function runnerHtml() {
+  return `<div class="runner">
+    <div class="tape"><div class="half"><span class="half-label">This program</span><div class="tt" id="tape-a"></div></div>
+    <div class="half"><span class="half-label">A neighbour</span><div class="tt" id="tape-b"></div></div></div>
+    <div class="run-bar"><button type="button" id="run-play">▶ Run it</button><button type="button" id="run-step">Step</button><button type="button" id="run-reset">Reset</button><button type="button" id="run-new">New neighbour</button>
+    <label class="speed">Speed <input type="range" id="run-speed" min="0" max="100" value="30"></label></div>
+    <p class="cap" id="run-stats">The outlined byte is being read. <b class="m1">1</b> and <b class="m2">2</b> are the two heads.</p></div>`;
+}
+function startRunner(s) {
+  const prog = bytesOf(s.code);
+  let seed = parseInt(s.strain, 16) >>> 0, tape, st, changed, playing = false, carry = 0, last = 0;
+  const me = { stop: false }; loop = me;
+  const cellsA = [], cellsB = [];
+  for (const [id, arr] of [["tape-a", cellsA], ["tape-b", cellsB]]) {
+    const el = $(id); el.innerHTML = Array.from({ length: 64 }, () => "<i></i>").join(""); arr.push(...el.children);
+  }
+  const cell = (i) => (i < 64 ? cellsA[i] : cellsB[i - 64]);
+  function reset() {
+    const rng = new Rng(seed);
+    tape = new Uint8Array(128); tape.set(prog, 0);
+    for (let i = 64; i < 128; i++) tape[i] = rng.u32() & 255;
+    st = new Stepper(tape); changed = new Set(); playing = false; draw();
+  }
+  function draw() {
+    for (let i = 0; i < 128; i++) {
+      const b = tape[i], c = cell(i), k = OP_CLASS[b];
+      c.className = (k || "nop") + (i === st.ip && !st.done ? " ip" : "") + (i === st.h0 ? " h0m" : "") + (i === st.h1 ? " h1m" : "") + (i === st.wrote ? " w" : "") + (i >= 64 && changed.has(i) ? " ch" : "");
+      c.textContent = k ? String.fromCharCode(b) : "·";
+    }
+    const n = [...changed].filter((i) => i >= 64).length;
+    $("run-stats").innerHTML = st.steps
+      ? `${st.done ? "Finished after" : "Step"} <b>${fmt(st.steps)}</b>${st.done ? " steps" : " of up to 8,192"} · bytes of the neighbour rewritten: <b>${n}</b> of 64`
+      : `The outlined byte is being read. <b class="m1">1</b> and <b class="m2">2</b> are the two heads.`;
+    $("run-play").textContent = playing ? "❚❚ Pause" : st.done ? "↺ Run again" : st.steps ? "▶ Play" : "▶ Run it";
+  }
+  const one = () => { const ok = st.step(); if (st.wrote >= 0) changed.add(st.wrote); return ok; };
+  const rate = () => Math.round(2 * Math.pow(1.075, +$("run-speed").value));   // 2 to ~2,700 steps a second
+  function frame(t) {
+    if (me.stop) return;
+    if (playing) {
+      carry += ((t - (last || t)) / 1000) * rate(); last = t;
+      let n = Math.floor(carry); carry -= n;
+      while (n-- > 0 && one());
+      if (st.done) playing = false;
+      draw();
+    } else last = 0;
+    requestAnimationFrame(frame);
+  }
+  $("run-play").onclick = () => { if (st.done) reset(); playing = !playing; draw(); };
+  $("run-step").onclick = () => { playing = false; one(); draw(); };
+  $("run-reset").onclick = reset;
+  $("run-new").onclick = () => { seed = (seed * 1103515245 + 12345) >>> 0; reset(); };
+  reset();
+  requestAnimationFrame(frame);
+}
 
 // A small copy button; the text to copy rides along in data-copy.
 const COPY_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 10.5h-.5A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
