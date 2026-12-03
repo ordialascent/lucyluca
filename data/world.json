@@ -1,5 +1,5 @@
 {
-  "launch": null,
+  "launch": "2026-12-03T18:00:00.000Z",
   "rate": 2,
   "chunk": 1200,
   "measureEvery": 256,
