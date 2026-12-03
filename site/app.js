@@ -308,12 +308,22 @@ $("specimens").addEventListener("click", (e) => {
   openSheet({
     kind: "Specimen", title: s.name || "Unnamed strain", whenText: `Strain ${s.strain}`,
     media: `<div class="spec-big">${tiles(s.code)}<p class="legend">${legend}</p>
-      <div class="full-code"><span class="fc-label">Code</span><code>${bytesOf(s.code).map((b) => OP_CLASS[b] ? `<b class="${OP_CLASS[b]}">${esc(String.fromCharCode(b))}</b>` : "·").join("")}</code>
-      <span class="fc-label">Bytes</span><code class="hex">${s.code.match(/../g).join(" ")}</code></div></div>`,
+      <div class="full-code"><span class="fc-label">Code ${copyBtn(codeText(s.code), "code")}</span><code>${bytesOf(s.code).map((b) => OP_CLASS[b] ? `<b class="${OP_CLASS[b]}">${esc(String.fromCharCode(b))}</b>` : "·").join("")}</code>
+      <span class="fc-label">Bytes ${copyBtn(s.code.match(/../g).join(" "), "bytes")}</span><code class="hex">${s.code.match(/../g).join(" ")}</code></div></div>`,
     body: s.text || "Nobody has looked closely at this one yet. It is one of the largest groups of programs that share the same code right now.",
     stats: [["Alive", s.count ? fmt(s.count) : "rare now"], ["Instructions", `${ops} of 64 bytes`], ...(s.since != null ? [["First seen", `epoch ${fmt(s.since)}`]] : [])],
     more: s.more,
   });
+});
+
+// A small copy button; the text to copy rides along in data-copy.
+const COPY_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 10.5h-.5A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
+const copyBtn = (text, what) => `<button type="button" class="copy-btn" data-copy="${esc(text)}" aria-label="Copy the ${what}">${COPY_ICON}<span class="copied">Copied</span></button>`;
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest(".copy-btn"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); }
+  catch { const code = b.parentElement.nextElementSibling; const r = document.createRange(); r.selectNodeContents(code); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+  b.classList.add("done"); setTimeout(() => b.classList.remove("done"), 1400);
 });
 
 // Sideways rows (vital signs, specimens): buttons and arrow keys page through them.
