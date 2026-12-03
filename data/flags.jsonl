@@ -24,3 +24,6 @@
 {"epoch":60928,"id":"new-leader","text":"A different family now leads: the one from cell 29633 (12.5% of the soup).","universe":0}
 {"epoch":61440,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (12.4% of the soup).","universe":0}
 {"epoch":64000,"id":"new-leader","text":"A different family now leads: the one from cell 27308 (19.4% of the soup).","universe":0}
+{"epoch":81152,"id":"strains-change","text":"Strains went from 154 to 100.","universe":0}
+{"epoch":83968,"id":"new-leader","text":"A different family now leads: the one from cell 1727 (15.0% of the soup).","universe":0}
+{"epoch":89600,"id":"strains-change","text":"Strains went from 98 to 149.","universe":0}
