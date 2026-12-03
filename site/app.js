@@ -214,7 +214,12 @@ function forkSvg(id, side) {
 function drawTimeline() {
   const entries = visibleEntries();
   const ids = entries.map((e) => e.id).join(",") + "|" + eras.map((e) => `${e.name}${e.from}${e.to}${e.color}`).join(",");
-  if (ids === shownIds) { const n = document.querySelector(".tl .now-epoch"); if (n) n.textContent = `epoch ${fmt(launched() ? live() : 0)}`; return; }
+  if (ids === shownIds) {
+    const now = launched() ? live() : 0, n = document.querySelector(".tl .now-epoch"), g = $("gap-now");
+    if (n) n.textContent = `epoch ${fmt(now)}`;
+    if (g && entries[0]) g.textContent = fmt(now - entries[0].epoch);
+    return;
+  }
   shownIds = ids;
   const nowEpoch = launched() ? live() : 0;
   const rows = [{ kind: "now", epoch: nowEpoch }, ...entries];
@@ -222,15 +227,19 @@ function drawTimeline() {
     const colour = eraColourAt(r.epoch);
     const below = rows[i + 1] ? eraColourAt(rows[i + 1].epoch) : "transparent";
     const style = `grid-row:${i + 1};--c:${colour};--below:${below}`;
+    // Epochs between this point and the one below it, written small along the line.
+    const next = rows[i + 1];
+    const forkRight = next?.kind === "branch" ? next.universe % 2 === 1 : null;
+    const gap = next ? `<span class="gap${forkRight ? " left" : ""}"${r.kind === "now" ? ' id="gap-now"' : ""}>${fmt(r.epoch - next.epoch)}</span>` : "";
     if (r.kind === "now") {
-      return `<li class="row now" style="${style}"><span class="rail"><i class="dot live"></i></span>
+      return `<li class="row now" style="${style}"><span class="rail"><i class="dot live"></i>${gap}</span>
         <div class="now-card"><span class="kind">Now</span><span class="now-epoch">epoch ${fmt(r.epoch)}</span></div></li>`;
     }
     const isBranch = r.kind === "branch";
     const thumb = r.image ? `<img src="data/${esc(r.image)}" alt="" loading="lazy" width="240" height="135">` : "";
     const kind = isBranch ? "Branch" : r.kind === "start" ? "Start" : r.kind === "milestone" ? "Milestone" : "Event";
     return `<li class="row k-${esc(r.kind)}" style="${style}">
-      <span class="rail">${isBranch ? forkSvg(esc(r.id), r.universe % 2 ? 1 : -1) : ""}<i class="dot"></i></span>
+      <span class="rail">${isBranch ? forkSvg(esc(r.id), r.universe % 2 ? 1 : -1) : ""}<i class="dot"></i>${gap}</span>
       <button class="card" type="button" data-entry="${esc(r.id)}">
         ${thumb}
         <span class="meta"><span class="kind">${kind}</span><span class="ep">epoch ${fmt(r.epoch)}</span></span>
