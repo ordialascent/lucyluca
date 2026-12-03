@@ -1,0 +1,22 @@
+{
+  "launch": null,
+  "rate": 2,
+  "chunk": 1200,
+  "measureEvery": 256,
+  "universes": [
+    {
+      "n": 0,
+      "from": 0,
+      "title": "The soup",
+      "params": {
+        "W": 240,
+        "H": 135,
+        "seed": 20261203,
+        "mutationRate": 0.00024,
+        "maxSteps": 8192,
+        "radius": 2,
+        "copyThreshold": 48
+      }
+    }
+  ]
+}

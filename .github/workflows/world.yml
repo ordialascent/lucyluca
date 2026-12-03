@@ -1,0 +1,104 @@
+name: Run the world
+
+# Computes the world ahead of the live view, four times a day, and publishes it.
+# Each run continues from the frontier to 12 hours past the current moment (or further, when asked),
+# saves the stream and checkpoints to the `state` branch, appends the record in data/ to main,
+# and deploys the site. A run that hits its time budget before reaching its target starts the next.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  push:
+    branches: [main]
+    paths: [".github/workflows/world.yml", "data/world.json"]
+  workflow_dispatch:
+    inputs:
+      ahead_hours:
+        description: "Compute this many hours past now (default 12)"
+        default: "12"
+      until_epoch:
+        description: "Optional: compute at least up to this epoch (a look ahead)"
+        default: ""
+      minutes:
+        description: "Time budget, in minutes (at most 320)"
+        default: "320"
+
+concurrency:
+  group: run-the-world
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+
+jobs:
+  compute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    outputs:
+      complete: ${{ steps.result.outputs.complete }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the engine
+        run: npm test
+
+      - name: Fetch the state (frontier, checkpoints, stream)
+        run: |
+          mkdir -p state
+          if git fetch --depth 1 origin state; then
+            git --work-tree=state checkout FETCH_HEAD -- .
+            git reset -q
+            rm -f state/checkpoint.bin.gz   # left over from before the current world
+          fi
+          du -sh state || true
+
+      - name: Compute the world
+        env:
+          AHEAD: ${{ inputs.ahead_hours }}
+          UNTIL: ${{ inputs.until_epoch }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          minutes=${MINUTES:-320}; if [ "$minutes" -gt 320 ]; then minutes=320; fi
+          node sim/advance.js --ahead-hours "${AHEAD:-12}" --minutes "$minutes" ${UNTIL:+--until-epoch "$UNTIL"}
+
+      - name: Save the state (state branch, single commit, no history)
+        run: |
+          git config user.name "lucyluca"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/state.index"
+          git --work-tree=state add -A .
+          tree=$(git write-tree)
+          commit=$(git commit-tree "$tree" -m "World state at epoch $(node -p 'require("./state/status.json").frontier')")
+          git push -f origin "$commit:refs/heads/state"
+
+      - name: Append the record to main
+        run: |
+          git add data
+          git commit -m "Record to epoch $(node -p 'require("./state/status.json").frontier')" || echo "Nothing to commit"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - id: result
+        run: echo "complete=$(node -p 'require("./state/status.json").complete')" >> "$GITHUB_OUTPUT"
+
+  site:
+    needs: compute
+    uses: ./.github/workflows/site.yml
+
+  next:
+    needs: [compute, site]
+    if: needs.compute.outputs.complete == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Continue computing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run world.yml --repo "$GITHUB_REPOSITORY" --ref main -f ahead_hours="${{ inputs.ahead_hours || '12' }}" -f until_epoch="${{ inputs.until_epoch }}"

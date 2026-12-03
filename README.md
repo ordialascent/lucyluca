@@ -1,14 +1,16 @@
 # LucyLuca
 
-A primordial soup of programs that never resets. We start with random noise and an
-interaction rule, add ingredients slowly to the same world, and watch for life to appear, and for LUCA:
-the last universal common ancestor of everything still alive.
+A soup of random programs that runs live, with no goal. We watch whether something starts
+copying itself, whether it grows more complex, and what it turns into. When the world goes
+quiet for good, it branches into a parallel universe with one thing changed.
 
-## Era 0: Random programs
+Live at **https://ordialascent.github.io/lucyluca/**
 
-32,400 programs of 64 random bytes sit on a 240 × 135 grid (wrapping at the edges).
-Each byte is either one of ten instructions of BFF, a Brainfuck variant where code and data
-share the same tape, or a no-op. Every **epoch**:
+## The soup
+
+32,400 programs of 64 random bytes sit on a 240 × 135 grid whose edges wrap around. Each byte
+is one of the ten instructions of BFF, a Brainfuck variant where code and data share one tape,
+or a no-op. Every **epoch**:
 
 1. Each program pairs with a random neighbour at most two cells away.
 2. The two are joined into one 128-byte tape and run for up to 8,192 steps. They can read,
@@ -16,102 +18,61 @@ share the same tape, or a no-op. Every **epoch**:
 3. The tape is split back into two programs.
 4. Background mutation sets about 0.024% of all bytes to random values.
 
-There is no fitness function and nothing is told to copy. In the original experiment
-([Agüera y Arcas et al., 2024](https://arxiv.org/abs/2406.19108)) self-copying programs
-appear anyway and take over. Era 0 asks whether that happens here, and what the family tree
-looks like when it does.
+There is no fitness function, no energy and nothing that rewards copying. The recipe comes from
+[Agüera y Arcas et al., 2024](https://arxiv.org/abs/2406.19108). The laws of each universe are in
+[`data/world.json`](data/world.json).
 
-**Family tree.** After each run, a program that changed and now mostly matches its partner's
-old code (at least 48 of 64 bytes, and closer to the partner than to its own old self) is
-recorded as a copy of that partner. That gives every program a lineage. **LUCA** is the most
-recent ancestor shared by every member of the largest family.
+**Families.** When a program changes and now mostly matches its partner's old code (at least 48
+of 64 bytes, and closer to the partner than to its own old self), it is recorded as a copy of
+that partner. That gives every program a lineage; a family is everything descended from one
+original program.
 
-**Vital signs.** The share of the soup that is a copy, the number of families, and
-*high-order entropy* (Shannon entropy minus compressed bits per byte). Random noise scores
-near 0 and a soup taken over by copies scores high.
+## Live, for everyone at once
 
-## Eras
+The world plays at a fixed pace from its launch: **2 epochs per second**. Every moment in real
+time has exactly one epoch, so everyone watching sees the same thing.
 
-Each ingredient is added only after the previous era has levelled off.
+Computing the soup takes far more than a phone can do (up to a third of a second per epoch on a
+laptop once copiers fill it), so browsers never compute it. Four times a day the
+`Run the world` workflow computes the world ahead of the live moment and records it as a
+**stream**: the picture, epoch by epoch, stored as the cells that changed. The page plays that
+stream in step with the clock. When it loads, it replays the last two minutes quickly and then
+switches to live.
 
-| Era | Ingredient | Question |
-|---|---|---|
-| 0 | Random programs on a grid | Do copiers appear on their own? |
-| 1 | Energy: instructions cost energy, supplied by drifting vents | Do copiers survive real costs? |
-| 2 | Conserved raw material | Do eating and recycling appear? |
-| 3 | The melt: the grid becomes drifting particles that collide and bond | Do structures form? |
-| 4 | Membranes | Do closed loops protect what's inside? |
-| 5 | Two molecule roles | Does a genome/enzyme split appear? |
+The world is deterministic: the same laws, seed and checkpoint always give the same future. Where
+a computation stops never matters (a test checks this), and any moment can be recomputed exactly
+from the nearest checkpoint.
 
-Within an era the rules, parameters and seed are frozen (`eras/era-N.json`). A new era
-changes the rules of the world as it is and never starts over.
+## What gets recorded
 
-## Runs
+| File | What it holds |
+|---|---|
+| `data/world.json` | Launch time, pace, and every universe with its laws |
+| `data/vitals.jsonl` | Vital signs every 256 epochs: share of copies, families, largest family, high-order entropy, steps per encounter, the five largest families |
+| `data/flags.jsonl` | Sudden changes in the vital signs, raised by code (`sim/detect.js`) |
+| `data/timeline.json` | Events, milestones and branches, as shown on the site |
+| `data/eras.json` | Eras, drawn in hindsight and redrawn when the bigger picture changes |
+| `data/moments/` | Pictures and short replays of moments on the timeline |
+| branch `state` | The frontier checkpoint, hourly checkpoints for the last three days, and the stream |
 
-The world is one continuous run that is never reset. It advances in **runs**: each run
-continues from the latest checkpoint until a milestone fires for the first time or its time
-budget is spent, whichever comes first. Where a run stops is only a bookmark: the world is
-deterministic, so any sequence of runs gives exactly the same history (a test checks this).
+**High-order entropy** is Shannon entropy minus compressed bits per byte. Random noise scores
+near 0; a soup taken over by copies of a few programs scores high.
 
-`.github/workflows/run.yml` keeps the world going on its own: a run that ends on its time
-budget starts the next one, and a milestone pauses the chain until someone starts the next run
-(Actions → Run the soup). Each run:
+**Flags are not results.** They point at moments worth replaying. Whether a moment is an event,
+a milestone or nothing is judged afterwards, and the reasons are written into its timeline entry.
 
-1. Tests the engine.
-2. Fetches the latest checkpoint from the `state` branch. That branch holds a single commit,
-   replaced after every run, so the repository doesn't grow by megabytes each time.
-3. Runs the soup (`sim/run.js`). It measures every 128 epochs, checks the milestones there,
-   and stops at the first one that fires or when the budget is spent.
-4. Records measurements (`data/metrics.jsonl`, every 4,096 epochs plus each milestone and the
-   end of the run), snapshots (`data/snapshots/`, every 65,536 epochs and at the end of the
-   run), the run summary (`data/runs.json`), the family trees at the end of the run
-   (`data/trees/`, reduced to the root, LUCA, branch points and tips of each large family) and
-   milestones (`data/events.json`, detected by code against criteria fixed in advance).
-5. Commits the records, saves the checkpoint and deploys the site (`.github/workflows/site.yml`,
-   which also runs when the record or the site changes on `main`).
+## Branches
 
-The lab notebook (`data/notebook/run-NNNN.md`) describes each run in plain words.
-Every change to the world's rules is listed with its epoch in `data/interventions.json` and
-shown on the site.
+If nothing interesting happens for a day, the world is computed three days further ahead. If
+that shows nothing either, the world branches: from a moment just ahead of the live one, a new
+universe continues with one law changed. The old universe stops there and is kept. A branch is
+a new entry in `data/world.json` and on the timeline, with the reason for the change.
 
-**Determinism.** The engine is integer-only with a seeded random generator whose state is
-saved in the checkpoint. The live view on the site continues from the latest checkpoint
-in your browser, using the same code, so it shows exactly what the next run will
-compute.
-
-**Speed.** A run spreads each epoch's interactions over all CPU cores
-(`engine/parallel.js`). Pairs never share a program and family-tree updates are still
-applied in a fixed order, so the result is bit-for-bit the same as on one thread
-(`--threads 1`); a test checks this.
-
-## Local use
+## Running it yourself
 
 ```sh
-npm test                       # engine tests
-node sim/run.js --max-epochs 512   # a short run into ./state and ./data
-npm run serve                  # build _site and serve it at http://localhost:8000
+npm test
+node sim/advance.js --ahead-hours 1        # compute the world (writes data/ and state/)
+node sim/moment.js --id my-moment --from 1000 --at 1100 --to 1200   # picture + replay of a moment
+npm run serve                              # build _site/ and serve it on :8000
 ```
-
-To reset local experiments: `git checkout data && rm -rf state`.
-
-## Tracing an origin
-
-```sh
-node sim/origin.js                 # where did the "First family" begin?
-node sim/origin.js --epoch 40960   # or: the largest family at any epoch
-```
-
-Replays the era from its seed to the given epoch while watching every copy event, then reports
-the largest family's last common ancestor: the epoch and grid cell where it was made, the
-neighbour it was copied from, its 64 bytes as BFF code, and the first copy made from it whose
-line is still alive. The replay is checked against `data/metrics.jsonl` at that epoch and
-refuses to report if it does not match. Tracing only watches; it never changes the run.
-
-## Layout
-
-- `engine/`: the simulation, shared by Node and the browser (`bff.js`, `checkpoint.js`,
-  `origin.js`), plus the Node-only multi-core runner (`parallel.js`, `parallel-worker.js`)
-- `sim/`: the runner, origin tracer, PNG writer and site builder
-- `site/`: the GitHub Pages front end (live view runs in a Web Worker)
-- `eras/`: frozen parameters for each era
-- `data/`: the public record

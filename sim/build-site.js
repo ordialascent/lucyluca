@@ -1,29 +1,23 @@
-// Assembles the GitHub Pages site into _site/: the page, the shared engine, the data,
-// the notebook index and the latest checkpoint (so the browser can continue the run).
-//   node sim/build-site.js [--checkpoint state/checkpoint.bin.gz]
+// Assembles the GitHub Pages site into _site/: the page, the shared engine, the record and the
+// stream the live view plays (from the state branch, checked out into state/).
+//   node sim/build-site.js [--state state]
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const out = path.join(ROOT, "_site");
-const i = process.argv.indexOf("--checkpoint");
-const ckpt = i > 0 ? process.argv[i + 1] : path.join(ROOT, "state", "checkpoint.bin.gz");
+const i = process.argv.indexOf("--state");
+const stateDir = i > 0 ? process.argv[i + 1] : path.join(ROOT, "state");
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 fs.cpSync(path.join(ROOT, "site"), out, { recursive: true });
-fs.cpSync(path.join(ROOT, "engine"), path.join(out, "engine"), { recursive: true });
+fs.cpSync(path.join(ROOT, "engine"), path.join(out, "engine"), { recursive: true, filter: (f) => !/parallel/.test(path.basename(f)) });
 fs.cpSync(path.join(ROOT, "data"), path.join(out, "data"), { recursive: true });
-fs.cpSync(path.join(ROOT, "eras"), path.join(out, "eras"), { recursive: true });
 fs.writeFileSync(path.join(out, ".nojekyll"), "");
 
-// Notebook index, newest first.
-const nbDir = path.join(ROOT, "data", "notebook");
-const entries = fs.existsSync(nbDir)
-  ? fs.readdirSync(nbDir).filter((f) => /^run-\d+\.md$/.test(f)).sort().reverse()
-  : [];
-fs.writeFileSync(path.join(out, "data", "notebook", "index.json"), JSON.stringify(entries));
-
-if (fs.existsSync(ckpt)) fs.copyFileSync(ckpt, path.join(out, "data", "checkpoint.bin.gz"));
-else console.warn(`No checkpoint at ${ckpt}; the live view will start from a fresh soup.`);
-console.log(`Site built in ${out} (${entries.length} notebook entries).`);
+const stream = path.join(stateDir, "stream");
+if (fs.existsSync(stream)) fs.cpSync(stream, path.join(out, "stream"), { recursive: true });
+else console.warn(`No stream at ${stream}; the live view will wait for the first computation.`);
+const n = fs.existsSync(stream) ? fs.readdirSync(stream).filter((f) => f.endsWith(".bin.gz")).length : 0;
+console.log(`Site built in ${out} (${n} stream chunks).`);

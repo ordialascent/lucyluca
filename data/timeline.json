@@ -1,0 +1,16 @@
+[
+  {
+    "id": "the-soup",
+    "kind": "start",
+    "epoch": 0,
+    "title": "The soup",
+    "image": "moments/the-soup.png",
+    "text": "It starts as noise: 32,400 programs of 64 random bytes on a grid of 240 by 135 cells, with edges that wrap around.\n\nOne rule runs the world. Every epoch, each program pairs with a random neighbour, the two run together as one piece of code, and then they split again. Code can read and overwrite the other program as easily as itself. Now and then a random byte changes.\n\nThat is all. No energy, no goal, no score, and nothing that rewards copying. Anything that happens from here happens on its own.",
+    "stats": {
+      "Programs": "32,400",
+      "Bytes each": "64",
+      "Random seed": "20261203",
+      "Mutation": "0.024% of bytes per epoch"
+    }
+  }
+]
