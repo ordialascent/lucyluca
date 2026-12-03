@@ -144,7 +144,7 @@ function lineChart(el, points, { max, fmtY, color, marks = [] }) {
 // data/display.json and changes as the world does. `live`: also shown in the live readout,
 // so the newest point can come straight from the stream.
 const CHARTS = {
-  copies: { label: "Share of the soup that is a copy", get: (v) => v.copiedShare, max: () => 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", live: true },
+  copies: { label: "Copies", get: (v) => v.copiedShare, max: () => 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", live: true },
   hoe: { label: "High-order entropy", get: (v) => v.highOrderEntropy, max: (m) => Math.max(1, m * 1.15), fmtY: (v) => v.toFixed(1), color: "#e9a55c" },
   distinct: { label: "Distinct programs", get: (v) => v.distinct, fmtY: (v) => fmt(Math.round(v)), color: "#6fa8f0" },
   steps: { label: "Steps per encounter", get: (v) => v.meanSteps, fmtY: (v) => fmt(Math.round(v)), color: "#c9a2e8", live: true },
