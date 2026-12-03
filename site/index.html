@@ -66,6 +66,16 @@
     <details>
       <summary>How it works</summary>
       <p>Each program is 64 bytes of code in BFF, a tiny language where code and data share one tape. Every epoch, each program pairs with a random neighbour. The two run together for up to 8,192 steps, and either can overwrite the other. A little random noise keeps arriving. There is no goal and no score.</p>
+      <p>How two programs meet: they are joined into one tape of 128 bytes, this program first and the neighbour second, with the end wrapping round to the start. Reading starts at the first byte and goes byte by byte, on into the neighbour's half, so both programs' code runs. Two heads, 1 and 2, start at the first byte. Only ten byte values are instructions; every other byte does nothing:</p>
+      <dl class="glossary ops">
+        <dt>&lt; &gt;</dt><dd>Move head 1 one byte back or forward.</dd>
+        <dt>{ }</dt><dd>Move head 2 one byte back or forward.</dd>
+        <dt>+ −</dt><dd>Add or subtract one from the byte under head 1.</dd>
+        <dt>.</dt><dd>Copy the byte under head 1 to head 2.</dd>
+        <dt>,</dt><dd>Copy the byte under head 2 to head 1.</dd>
+        <dt>[ ]</dt><dd>A loop: <code>[</code> jumps past its matching <code>]</code> if the byte under head 1 is zero, and <code>]</code> jumps back to its <code>[</code> if it isn't. If a bracket has to jump but has no partner, the run ends.</dd>
+      </dl>
+      <p>The run ends at the last byte of the tape or after 8,192 steps. Then the tape is split back into two programs. A program that copies itself does it with these few instructions, usually a loop that walks the heads along and copies byte after byte. In Specimens, every program can be run step by step against a neighbour, exactly as in the soup.</p>
       <p>What the vital signs measure:</p>
       <dl class="glossary">
         <dt>Copies</dt><dd>The share of programs that were overwritten with most of a neighbour's code (at least 48 of their 64 bytes).</dd>

@@ -207,6 +207,8 @@ figcaption .unit { opacity: .7; }
 .glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 10px 0 0; max-width: 80ch; }
 .glossary dt { color: var(--fg); font: 500 12.5px/1.55 var(--mono); }
 .glossary dd { margin: 0; }
+.glossary code { font: 12.5px var(--mono); color: var(--fg); }
+.glossary.ops dt { min-width: 3ch; }
 @media (max-width: 560px) { .glossary { grid-template-columns: 1fr; gap: 2px; } .glossary dd { margin-bottom: 8px; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 
