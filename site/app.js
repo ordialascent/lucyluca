@@ -1,157 +1,348 @@
+import { ChunkReader, colourise } from "./engine/stream.js";
+import { epochAt, timeOf, chunkOf } from "./engine/clock.js";
+
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const pct = (x) => (x * 100 < 10 ? (x * 100).toFixed(2) : (x * 100).toFixed(1)) + "%";
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const pad = (e) => String(e).padStart(10, "0");
+// Two colours that stay apart for most kinds of colour blindness; neighbouring eras alternate.
+const ERA_COLOURS = ["#6fa8f0", "#e9a55c"];
 
 async function getJSON(url, fallback) {
-  try { const r = await fetch(url, { cache: "no-cache" }); if (!r.ok) return fallback; return await r.json(); }
-  catch { return fallback; }
+  try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? await r.json() : fallback; } catch { return fallback; }
 }
-async function getText(url) {
-  try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? await r.text() : ""; } catch { return ""; }
+async function getLines(url) {
+  try { const r = await fetch(url, { cache: "no-cache" }); if (!r.ok) return []; return (await r.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; }
 }
+// Chunks are stored gzipped; a server may already have unpacked them, so check before unpacking.
+async function getChunk(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  let bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  return new ChunkReader(bytes);
+}
+function age(ms) {
+  if (ms < 0) return "0m";
+  const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m % 60}m`;
+}
+// A countdown: 00:42:13
+const hms = (ms) => { const t = Math.ceil(ms / 1000), p2 = (n) => String(n).padStart(2, "0"); return `${p2(Math.floor(t / 3600))}:${p2(Math.floor(t / 60) % 60)}:${p2(t % 60)}`; };
+const when = (world, epoch) => new Date(timeOf(world, epoch)).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-// ---------------- live view ----------------
+const world = await getJSON("data/world.json", null);
+const [timeline, eras, vitals, display] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl"), getJSON("data/display.json", {})]);
+const live = () => epochAt(world, Date.now());
+const launched = () => world?.launch && Date.now() >= Date.parse(world.launch);
+
+// ---------------- the picture ----------------
 const canvas = $("soup"), ctx = canvas.getContext("2d");
 const base = document.createElement("canvas"), glow = document.createElement("canvas");
-let lastFrame = null;
+let rgba = null, glowPx = null;
 
-function fitCanvas() {
+function paintCanvas(reader, k) {
+  const codes = reader.seek(k), { W, H } = reader;
+  if (!rgba || rgba.length !== W * H * 4) { rgba = new Uint8ClampedArray(W * H * 4); glowPx = new Uint8ClampedArray(W * H * 4); base.width = glow.width = W; base.height = glow.height = H; }
+  colourise(codes, rgba, glowPx);
+  base.getContext("2d").putImageData(new ImageData(rgba, W, H), 0, 0);
+  glow.getContext("2d").putImageData(new ImageData(glowPx, W, H), 0, 0);
+  render(ctx, canvas);
+}
+function render(c, cv) {
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-}
-function draw(f) {
-  fitCanvas();
-  if (base.width !== f.W) { base.width = glow.width = f.W; base.height = glow.height = f.H; }
-  base.getContext("2d").putImageData(new ImageData(f.rgba, f.W, f.H), 0, 0);
-  glow.getContext("2d").putImageData(new ImageData(f.glow, f.W, f.H), 0, 0);
-  const cw = canvas.width, ch = canvas.height;
-  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.filter = "none";
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(base, 0, 0, cw, ch);
-  ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .55;
-  ctx.filter = `blur(${Math.max(2, cw / 160)}px)`; ctx.drawImage(glow, 0, 0, cw, ch);
-  ctx.filter = "none"; ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
-  hud(f.census);
-}
-function chip(k, v) { return `<span class="chip"><b>${k}</b>${v}</span>`; }
-function hud(c) {
-  $("hud").innerHTML = chip("epoch", fmt(c.epoch)) + chip("copies", pct(c.copiedShare)) +
-    chip("families", fmt(c.families)) + chip("largest family", pct(c.dominantShare)) + chip("steps / run", fmt(Math.round(c.meanSteps)));
-  $("luca").innerHTML = lucaChip(c.luca, c.dominantShare);
-}
-function lucaChip(l, share) {
-  if (!l || share < 0.001) return `<span class="chip"><span class="sw" style="background:#5b6875;color:#5b6875"></span>No family has taken hold yet. There is no common ancestor to point at.</span>`;
-  const col = `hsl(${l.hue} 78% 60%)`;
-  const who = l.isOriginal
-    ? `an original random program from epoch 0${l.alive ? ", still alive" : ""}`
-    : `born in epoch ${fmt(l.born)}, ${l.gen} copy-generations from its original program`;
-  return `<span class="chip"><span class="sw" style="background:${col};color:${col}"></span>LUCA of the largest family (${pct(share)} of the soup): ${who}</span>`;
+  const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (!w || !h) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; c.filter = "none";
+  c.imageSmoothingEnabled = false; c.drawImage(base, 0, 0, w, h);
+  c.imageSmoothingEnabled = true; c.globalCompositeOperation = "lighter"; c.globalAlpha = .55;
+  c.filter = `blur(${Math.max(2, w / 160)}px)`; c.drawImage(glow, 0, 0, w, h);
+  c.filter = "none"; c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
 }
 
-const worker = new Worker("worker.js", { type: "module" });
-let playing = !reduceMotion;
-worker.onmessage = (e) => {
-  const m = e.data;
-  if (m.type === "ready") {
-    $("live-note").textContent = m.source === "checkpoint"
-      ? `Running live in your browser from the end of run ${m.run} (epoch ${fmt(m.epoch)}). Same rules and same random state, so this is exactly what the next run will compute.`
-      : "No official checkpoint yet, so your browser is running the world from its starting seed.";
+const chip = (k, v) => `<span class="chip"><b>${k}</b>${v}</span>`;
+function showVitals(v) {
+  $("hud").innerHTML = chip("epoch", fmt(v.epoch)) + chip("copies", pct(v.copiedShare)) + chip("families", fmt(v.families)) +
+    chip("largest family", pct(v.dominantShare)) + chip("steps / encounter", fmt(v.meanSteps));
+  $("f-epoch").textContent = fmt(v.epoch);
+  $("f-copies").textContent = pct(v.copiedShare);
+  $("f-families").textContent = fmt(v.families);
+  liveVitals = v;
+}
+function badge(mode, text) { const b = $("badge"); b.dataset.mode = mode; $("badge-text").textContent = text; }
+
+// Playback. The browser never computes the world: it plays the recorded stream at the world's
+// pace, in step with the clock, so it is live from the first frame.
+const chunks = new Map();
+async function chunkFor(epoch) {
+  const from = chunkOf(world, epoch);
+  if (!chunks.has(from)) chunks.set(from, getChunk(`stream/${pad(from)}.bin.gz`).catch((e) => { chunks.delete(from); throw e; }));
+  for (const k of chunks.keys()) if (k < from - world.chunk) chunks.delete(k);
+  return chunks.get(from);
+}
+let shown = -1, liveVitals = null, missing = false;
+
+async function startPlayer() {
+  if (!world) { badge("off", "Offline"); return; }
+  if (!launched()) {
+    // The opening picture: from the stream once it is computed, else the saved picture of epoch 0.
+    try { const r = await chunkFor(0); paintCanvas(r, 0); showVitals(r.vitals(0)); }
+    catch {
+      const img = new Image();
+      img.onload = () => { base.width = glow.width = img.naturalWidth; base.height = glow.height = img.naturalHeight; base.getContext("2d").drawImage(img, 0, 0); glow.getContext("2d").clearRect(0, 0, glow.width, glow.height); render(ctx, canvas); };
+      img.src = "data/moments/the-soup.png";
+      $("f-epoch").textContent = "0"; $("f-copies").textContent = pct(0); $("f-families").textContent = "0";
+    }
+    const tick = () => {
+      const ms = Date.parse(world.launch) - Date.now();
+      if (ms <= 0) { location.reload(); return; }
+      const left = world.launch ? hms(ms) : null;
+      badge("soon", left ? `Starts in ${left}` : "Starting soon");
+      $("f-age-label").textContent = "Starts in";
+      $("f-age").textContent = left || "Soon";
+      setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
+    };
+    tick();
+    return;
   }
-  if (m.type === "frame") { lastFrame = m; requestAnimationFrame(() => lastFrame === m && draw(m)); }
-};
-worker.postMessage({ type: "start" });
-if (!playing) worker.postMessage({ type: "pause" });
-const btnPlay = $("btn-play");
-const syncPlay = () => { btnPlay.textContent = playing ? "Pause" : "Play"; };
-syncPlay();
-btnPlay.onclick = () => { playing = !playing; worker.postMessage({ type: playing ? "play" : "pause" }); syncPlay(); };
-$("btn-reset").onclick = () => worker.postMessage({ type: "reset" });
-addEventListener("resize", () => lastFrame && draw(lastFrame));
+  const step = async () => {
+    const next = live();
+    $("f-age").textContent = age(Date.now() - Date.parse(world.launch));
+    if (next !== shown || missing) {
+      try {
+        const r = await chunkFor(next);
+        paintCanvas(r, next - r.from);
+        showVitals(r.vitals(next - r.from));
+        shown = next; missing = false;
+        badge("live", "Live");
+        if (next - r.from > world.chunk * 0.6) chunkFor(r.from + world.chunk).catch(() => {});
+      } catch {
+        missing = true; shown = next;
+        badge("wait", "Catching up soon");
+        await new Promise((res) => setTimeout(res, 20000));
+      }
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+addEventListener("resize", () => base.width && render(ctx, canvas));
 
-// ---------------- records ----------------
-// marks: [{ epoch, label }] drawn as dashed lines, e.g. changes to the world.
+// ---------------- vital signs ----------------
+let range = "event";
 function lineChart(el, points, { max, fmtY, color, marks = [] }) {
-  if (points.length < 2) { el.innerHTML = `<div class="empty">Appears after the first run</div>`; return; }
+  if (points.length < 2) { el.innerHTML = `<div class="empty">Appears once the world has run a few minutes</div>`; return; }
   const W = 400, H = 150, L = 40, R = 10, T = 10, B = 22;
-  const xs = points.map((p) => p[0]), x0 = xs[0], x1 = xs[xs.length - 1] || 1;
-  const yMax = max ?? Math.max(1e-9, ...points.map((p) => p[1])) * 1.1;
+  const x0 = points[0][0], x1 = points[points.length - 1][0] || 1;
+  const yMax = max ?? Math.max(1e-9, ...points.map((p) => p[1])) * 1.15;
   const X = (x) => L + ((x - x0) / Math.max(1, x1 - x0)) * (W - L - R);
   const Y = (y) => T + (1 - y / yMax) * (H - T - B);
   const d = points.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
-  const area = `${d}L${X(x1)},${Y(0)}L${X(x0)},${Y(0)}Z`;
-  const ticks = [0, yMax / 2, yMax];
   const last = points[points.length - 1];
+  const mono = `fill="#8494a2" font-size="10" font-family="JetBrains Mono, monospace"`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">
-    ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#1c2833"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end" fill="#8494a2" font-size="10" font-family="JetBrains Mono, monospace">${fmtY(t)}</text>`).join("")}
-    <text x="${L}" y="${H - 6}" fill="#8494a2" font-size="10" font-family="JetBrains Mono, monospace">epoch ${fmt(x0)}</text>
-    <text x="${W - R}" y="${H - 6}" text-anchor="end" fill="#8494a2" font-size="10" font-family="JetBrains Mono, monospace">${fmt(x1)}</text>
-    ${marks.filter((m) => m.epoch > x0 && m.epoch <= x1).map((m) => `<line x1="${X(m.epoch)}" x2="${X(m.epoch)}" y1="${T}" y2="${H - B}" stroke="#c9a2e8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"><title>${m.label}</title></line>`).join("")}
-    <path d="${area}" fill="${color}" fill-opacity=".12"/>
+    ${[0, yMax / 2, yMax].map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#1c2833"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end" ${mono}>${fmtY(t)}</text>`).join("")}
+    <text x="${L}" y="${H - 6}" ${mono}>epoch ${fmt(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" ${mono}>${fmt(x1)}</text>
+    ${marks.filter((m) => m.epoch > x0 && m.epoch <= x1).map((m) => `<line x1="${X(m.epoch)}" x2="${X(m.epoch)}" y1="${T}" y2="${H - B}" stroke="${m.color}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"><title>${esc(m.label)}</title></line>`).join("")}
+    <path d="${d}L${X(x1)},${Y(0)}L${X(x0)},${Y(0)}Z" fill="${color}" fill-opacity=".12"/>
     <path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
     <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="3" fill="${color}"/>
   </svg>`;
 }
-
-const MILESTONES = [
-  ["first-family", "First family", "Some family holds at least 0.1% of the soup."],
-  ["spreading", "Spreading", "At least 5% of the soup consists of copies."],
-  ["takeover", "Takeover", "Copies make up half the soup, and high-order entropy is above 1 bit per byte."],
-  ["one-ancestor", "One common ancestor", "A single family covers 90% of the soup."],
-];
-
-function md(src) {
-  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|\W)_([^_]+)_(?=\W|$)/g, "$1<em>$2</em>");
-  const out = []; let list = null, para = [];
-  const flush = () => { if (para.length) { out.push(`<p>${inline(para.join(" "))}</p>`); para = []; } if (list) { out.push(`<ul>${list.map((l) => `<li>${inline(l)}</li>`).join("")}</ul>`); list = null; } };
-  for (const line of src.split("\n")) {
-    const t = line.trim();
-    if (!t) { flush(); continue; }
-    const h = t.match(/^(#{1,4})\s+(.*)$/);
-    if (h) { flush(); out.push(h[1].length <= 1 ? `<h3>${inline(h[2])}</h3>` : `<h4>${inline(h[2])}</h4>`); continue; }
-    const li = t.match(/^[-*]\s+(.*)$/);
-    if (li) { if (para.length) { out.push(`<p>${inline(para.join(" "))}</p>`); para = []; } (list ||= []).push(li[1]); continue; }
-    if (list) flush();
-    para.push(t);
+// Every vital sign we track. They sit in one row, most relevant first; the order lives in
+// data/display.json and changes as the world does. `live`: also shown in the live readout,
+// so the newest point can come straight from the stream.
+const CHARTS = {
+  copies: { label: "Copies", get: (v) => v.copiedShare, max: () => 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", live: true },
+  hoe: { label: "High-order entropy", get: (v) => v.highOrderEntropy, max: (m) => Math.max(1, m * 1.15), fmtY: (v) => v.toFixed(1), color: "#e9a55c" },
+  distinct: { label: "Distinct programs", get: (v) => v.distinct, fmtY: (v) => fmt(Math.round(v)), color: "#6fa8f0" },
+  steps: { label: "Steps per encounter", get: (v) => v.meanSteps, fmtY: (v) => fmt(Math.round(v)), color: "#c9a2e8", live: true },
+  strains: { label: "Strains", get: (v) => v.strains, fmtY: (v) => fmt(Math.round(v)), color: "#d6d27f" },
+  families: { label: "Families", get: (v) => v.families, fmtY: (v) => fmt(Math.round(v)), color: "#8fd0e8", live: true },
+  largest: { label: "Largest family", get: (v) => v.dominantShare, fmtY: (v) => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%", color: "#f08f8f", live: true },
+};
+const order = [...(display.vitals || []).filter((k) => CHARTS[k]), ...Object.keys(CHARTS).filter((k) => !(display.vitals || []).includes(k))];
+$("charts").innerHTML = order.map((k) => `<figure><figcaption>${CHARTS[k].label}</figcaption><div class="chart" id="chart-${k}"></div></figure>`).join("");
+function drawCharts() {
+  const now = launched() ? live() : 0;
+  const lastEvent = visibleEntries().find((e) => e.kind !== "start");
+  const from = range === "event" && lastEvent ? lastEvent.epoch : 0;
+  const pts = vitals.filter((v) => v.epoch <= now && v.epoch >= from);
+  const tail = liveVitals && liveVitals.epoch > (pts.at(-1)?.epoch ?? -1) ? [liveVitals] : [];
+  const marks = visibleEntries().filter((e) => e.kind !== "start").map((e) => ({ epoch: e.epoch, label: e.title, color: eraColourAt(e.epoch) }));
+  for (const k of order) {
+    const c = CHARTS[k];
+    const points = [...pts, ...(c.live ? tail : [])].filter((v) => c.get(v) != null).map((v) => [v.epoch, c.get(v)]);
+    const top = Math.max(0, ...points.map((p) => p[1]));
+    lineChart($(`chart-${k}`), points, { max: c.max ? c.max(top) : undefined, fmtY: c.fmtY, color: c.color, marks });
   }
-  flush();
-  return out.join("");
+}
+const row = $("charts");
+const page = (dir) => row.scrollBy({ left: dir * (row.querySelector("figure")?.offsetWidth + 16 || 300), behavior: "smooth" });
+$("vitals-prev").onclick = () => page(-1);
+$("vitals-next").onclick = () => page(1);
+row.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { page(1); e.preventDefault(); } if (e.key === "ArrowLeft") { page(-1); e.preventDefault(); } });
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+  range = b.dataset.range;
+  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  drawCharts();
+}));
+
+// ---------------- timeline ----------------
+// Entries only appear once the moment they describe has been shown live.
+const visibleEntries = () => timeline.filter((e) => launched() ? e.epoch <= live() : e.kind === "start").sort((a, b) => b.epoch - a.epoch || (b.order ?? 0) - (a.order ?? 0));
+let shownIds = "";
+
+// Eras carry the colours: the line, the dots and the cards take the colour of the era they fall in.
+const eraColour = (era) => era.color || ERA_COLOURS[Math.max(0, eras.indexOf(era)) % ERA_COLOURS.length];
+const eraAt = (epoch) => eras.find((e) => epoch >= e.from && (e.to == null || epoch < e.to));
+const eraColourAt = (epoch) => { const e = eraAt(epoch); return e ? eraColour(e) : "#5b6875"; };
+
+// A branch: the old line carries straight on and fades out; the new line swings out to one side
+// (alternating left and right) and curves back to the centre above it.
+function forkSvg(id, side) {
+  const x = side > 0 ? 56 : 4;
+  return `<svg class="fork" viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="fade-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="0"><stop offset="0" style="stop-color:var(--below);stop-opacity:1"/><stop offset=".8" style="stop-color:var(--below);stop-opacity:0"/></linearGradient></defs>
+    <path d="M30 100 L30 0" stroke="url(#fade-${id})" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+    <path d="M30 100 C30 62 ${x} 72 ${x} 50 C${x} 28 30 38 30 0" stroke="var(--c)" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+  </svg>`;
 }
 
-async function records() {
-  const [latest, runs, events, metricsText, nbIndex, changes] = await Promise.all([
-    getJSON("data/latest.json", null), getJSON("data/runs.json", []), getJSON("data/events.json", []),
-    getText("data/metrics.jsonl"), getJSON("data/notebook/index.json", []), getJSON("data/interventions.json", []),
-  ]);
-  if (latest) {
-    $("f-run").textContent = fmt(latest.run); $("f-epoch").textContent = fmt(latest.epoch);
-    $("f-copied").textContent = pct(latest.copiedShare); $("f-hoe").textContent = latest.highOrderEntropy.toFixed(2);
-    $("era-line").textContent = `Era ${latest.era} · ${latest.eraName}`;
-  }
-  const metrics = metricsText.split("\n").filter(Boolean).map((l) => JSON.parse(l));
-  const marks = changes.map((c) => ({ epoch: c.epoch, label: `Epoch ${fmt(c.epoch)}: ${c.title}` }));
-  lineChart($("chart-copied"), metrics.map((m) => [m.epoch, m.copiedShare]), { max: 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", marks });
-  lineChart($("chart-hoe"), metrics.map((m) => [m.epoch, m.highOrderEntropy]), { max: Math.max(1, ...metrics.map((m) => m.highOrderEntropy)) * 1.1, fmtY: (v) => v.toFixed(1), color: "#e9a55c", marks });
-
-  const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  $("changes").innerHTML = changes.map((c) => `<li><span class="when">Epoch ${fmt(c.epoch)}</span><b>${esc(c.title)}.</b> ${esc(c.text)}</li>`).join("");
-
-  $("milestones").innerHTML = MILESTONES.map(([id, title, text]) => {
-    const ev = events.find((e) => e.id === id);
-    return `<li class="${ev ? "done" : ""}"><span class="dot"></span><span><b>${title}</b>. ${text}<span class="when">${ev ? `Reached at epoch ${fmt(ev.epoch)}, in run ${ev.run}` : "Not yet"}</span></span></li>`;
-  }).join("");
-
-  const shots = runs.flatMap((r) => r.snapshots.map((s) => ({ ...s, run: r.run })))
-    .filter((s, i, all) => all.findIndex((t) => t.epoch === s.epoch) === i);
-  $("timeline").innerHTML = shots.length
-    ? shots.map((s) => `<figure><img src="data/${s.file}" alt="The soup at epoch ${s.epoch}" loading="lazy" width="240" height="135"><figcaption>Epoch ${fmt(s.epoch)} · run ${s.run}</figcaption></figure>`).join("")
-    : `<p class="small">Snapshots appear here after the first run.</p>`;
-  const tl = $("timeline"); tl.scrollLeft = tl.scrollWidth;
-
-  const entries = await Promise.all(nbIndex.slice(0, 14).map(async (f) => md(await getText(`data/notebook/${f}`))));
-  $("notebook").innerHTML = entries.length
-    ? entries.map((h) => `<article>${h}</article>`).join("")
-    : `<p class="small">A notebook entry describing each run appears here.</p>`;
+function drawTimeline() {
+  const entries = visibleEntries();
+  const ids = entries.map((e) => e.id).join(",") + "|" + eras.map((e) => `${e.name}${e.from}${e.to}${e.color}`).join(",");
+  if (ids === shownIds) { const n = document.querySelector(".tl .now-epoch"); if (n) n.textContent = `epoch ${fmt(launched() ? live() : 0)}`; return; }
+  shownIds = ids;
+  const nowEpoch = launched() ? live() : 0;
+  const rows = [{ kind: "now", epoch: nowEpoch }, ...entries];
+  const html = rows.map((r, i) => {
+    const colour = eraColourAt(r.epoch);
+    const below = rows[i + 1] ? eraColourAt(rows[i + 1].epoch) : "transparent";
+    const style = `grid-row:${i + 1};--c:${colour};--below:${below}`;
+    if (r.kind === "now") {
+      return `<li class="row now" style="${style}"><span class="rail"><i class="dot live"></i></span>
+        <div class="now-card"><span class="kind">Now</span><span class="now-epoch">epoch ${fmt(r.epoch)}</span></div></li>`;
+    }
+    const isBranch = r.kind === "branch";
+    const thumb = r.image ? `<img src="data/${esc(r.image)}" alt="" loading="lazy" width="240" height="135">` : "";
+    const kind = isBranch ? "Branch" : r.kind === "start" ? "Start" : r.kind === "milestone" ? "Milestone" : "Event";
+    return `<li class="row k-${esc(r.kind)}" style="${style}">
+      <span class="rail">${isBranch ? forkSvg(esc(r.id), r.universe % 2 ? 1 : -1) : ""}<i class="dot"></i></span>
+      <button class="card" type="button" data-entry="${esc(r.id)}">
+        ${thumb}
+        <span class="meta"><span class="kind">${kind}</span><span class="ep">epoch ${fmt(r.epoch)}</span></span>
+        <span class="title">${isBranch ? `Branch ${esc(r.universe)}: ` : ""}${esc(r.title)}</span>
+        <span class="arrow" aria-hidden="true">▸</span>
+      </button></li>`;
+  });
+  // Era bands, on the rows whose epochs they cover. An open era (no end yet) reaches up to now.
+  const bands = eras.map((era) => {
+    const inEra = rows.map((r, i) => (r.epoch >= era.from && (era.to == null || r.epoch < era.to) && (r.kind !== "now" || era.to == null) ? i + 1 : 0)).filter(Boolean);
+    if (!inEra.length) return "";
+    return `<li class="era" style="grid-row:${Math.min(...inEra)} / ${Math.max(...inEra) + 1};--ec:${eraColour(era)}"><button type="button" data-era="${esc(era.id)}"><span>${esc(era.name)}</span></button></li>`;
+  });
+  $("timeline").innerHTML = html.join("") + bands.join("");
+  fitForks();
 }
-records();
+// A fork spans the whole gap from the branch's dot up to the dot above it, so it has room to curve.
+function fitForks() {
+  for (const row of document.querySelectorAll(".tl .k-branch")) {
+    const above = row.previousElementSibling, svg = row.querySelector(".fork");
+    if (!above || !svg) continue;
+    above.classList.add("pre-branch");
+    const rail = row.querySelector(".rail").getBoundingClientRect();
+    const a = above.querySelector(".dot").getBoundingClientRect(), b = row.querySelector(".dot").getBoundingClientRect();
+    const top = a.top + a.height / 2 - rail.top, bottom = b.top + b.height / 2 - rail.top;
+    svg.style.top = `${top}px`; svg.style.height = `${bottom - top}px`;
+  }
+}
+addEventListener("resize", fitForks);
+$("timeline").addEventListener("click", (ev) => {
+  const c = ev.target.closest("[data-entry]"), e = ev.target.closest("[data-era]");
+  if (c) openEntry(timeline.find((x) => x.id === c.dataset.entry));
+  if (e) openEra(eras.find((x) => x.id === e.dataset.era));
+});
+
+// ---------------- details ----------------
+function md(src = "") {
+  const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
+  return src.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => /^[-*] /.test(p)
+    ? `<ul>${p.split("\n").map((l) => `<li>${inline(l.replace(/^[-*] /, ""))}</li>`).join("")}</ul>`
+    : `<p>${inline(p.replace(/\n/g, " "))}</p>`).join("");
+}
+const sheet = $("sheet");
+let loop = null;
+function openSheet({ kind, title, whenText, media, body, stats, more }) {
+  $("sheet-kind").textContent = kind; $("sheet-title").textContent = title; $("sheet-when").textContent = whenText || "";
+  $("sheet-media").innerHTML = media || ""; $("sheet-body").innerHTML = md(body);
+  $("sheet-stats").innerHTML = (stats || []).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+  $("sheet-more").innerHTML = more ? `<a href="${esc(more)}">Full notes and data</a>` : "";
+  sheet.showModal();
+}
+sheet.addEventListener("close", () => { if (loop) { loop.stop = true; loop = null; } });
+$("sheet-close").onclick = () => sheet.close();
+sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close(); });
+
+function openEntry(e) {
+  if (!e) return;
+  const kind = e.kind === "branch" ? "Branch" : e.kind === "start" ? "Start" : e.kind === "milestone" ? "Milestone" : "Event";
+  const media = e.replay ? `<canvas class="replay" id="replay" aria-label="Replay of this moment"></canvas><p class="cap" id="replay-cap">Loading the replay…</p>`
+    : e.image ? `<img src="data/${esc(e.image)}" alt="The soup at epoch ${e.epoch}" width="240" height="135">` : "";
+  openSheet({
+    kind, title: e.kind === "branch" ? `Branch ${e.universe}: ${e.title}` : e.title, media, body: e.text, stats: e.stats ? Object.entries(e.stats) : [], more: e.more,
+    whenText: world?.launch ? `Epoch ${fmt(e.epoch)} · ${when(world, e.epoch)}` : `Epoch ${fmt(e.epoch)}`,
+  });
+  if (e.replay) playReplay(e);
+}
+async function playReplay(e) {
+  const cv = $("replay"), c = cv.getContext("2d"), me = { stop: false }; loop = me;
+  try {
+    const r = await getChunk(`data/${e.replay}`);
+    let k = 0, lastT = 0;
+    const speed = e.replaySpeed || 30;
+    const frame = (t) => {
+      if (me.stop) return;
+      if (t - lastT >= 1000 / speed) {
+        lastT = t;
+        const codes = r.seek(k), { W, H } = r;
+        const px = new Uint8ClampedArray(W * H * 4), gl = new Uint8ClampedArray(W * H * 4);
+        colourise(codes, px, gl);
+        base.width = glow.width = W; base.height = glow.height = H;
+        base.getContext("2d").putImageData(new ImageData(px, W, H), 0, 0);
+        glow.getContext("2d").putImageData(new ImageData(gl, W, H), 0, 0);
+        render(c, cv);
+        $("replay-cap").textContent = `Epoch ${fmt(r.from + k)} · looping ${fmt(r.count)} epochs at ${speed}× speed`;
+        k = (k + 1) % r.count;
+        if (k === 0) lastT = t + 800;
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  } catch { $("replay-cap").textContent = "The replay could not be loaded."; }
+}
+function openEra(era) {
+  if (!era) return;
+  const span = era.to == null ? `From epoch ${fmt(era.from)} to now` : `Epochs ${fmt(era.from)} to ${fmt(era.to)}`;
+  const drawn = [era.drawn && `Drawn ${era.drawn}`, era.revised && `redrawn ${era.revised}`].filter(Boolean).join(", ");
+  openSheet({ kind: "Era", title: era.name, whenText: span, body: era.text, stats: drawn ? [["History", drawn]] : [], more: era.more });
+}
+
+// ---------------- go ----------------
+function counts() {
+  const shownEntries = visibleEntries().filter((e) => e.kind !== "start");
+  $("f-events").textContent = fmt(shownEntries.length);
+  $("f-branches").textContent = fmt(shownEntries.filter((e) => e.kind === "branch").length);
+}
+counts();
+drawTimeline();
+startPlayer();
+if (world) { drawCharts(); setInterval(() => { drawCharts(); drawTimeline(); counts(); }, 5000); }
+// New entries and fresh records are published while the page is open: pick them up now and then.
+const refill = (arr, fresh) => { if (fresh.length) arr.splice(0, arr.length, ...fresh); };
+setInterval(async () => {
+  const [t, e, v] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl")]);
+  refill(timeline, t); refill(eras, e); refill(vitals, v);
+}, 300000);

@@ -1,11 +1,11 @@
 name: Deploy the site
 
-# Builds the site from main and the latest checkpoint, and deploys it to GitHub Pages.
-# Runs after every run of the soup, on pushes to main that change what the site shows, and on demand.
+# Builds the site from main and the stream on the state branch, and deploys it to GitHub Pages.
+# Runs after every computation of the world, on pushes to main that change what the site shows, and on demand.
 on:
   push:
     branches: [main]
-    paths: ["data/**", "site/**", "engine/**", "eras/**", "sim/build-site.js"]
+    paths: ["data/**", "site/**", "engine/**", "sim/build-site.js"]
   workflow_dispatch:
   workflow_call:
 
@@ -30,17 +30,16 @@ jobs:
         with:
           node-version: 22
 
-      - name: Fetch the latest checkpoint
+      - name: Fetch the stream
         run: |
           mkdir -p state
           if git fetch --depth 1 origin state; then
-            git show FETCH_HEAD:checkpoint.bin.gz > state/checkpoint.bin.gz
-          else
-            echo "No checkpoint yet; the live view will start from the era's seed."
+            git --work-tree=state checkout FETCH_HEAD -- stream || echo "No stream yet."
+            git reset -q
           fi
 
       - name: Build the site
-        run: node sim/build-site.js --checkpoint state/checkpoint.bin.gz
+        run: node sim/build-site.js --state state
 
       - uses: actions/upload-pages-artifact@v3
         with:
