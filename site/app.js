@@ -307,7 +307,9 @@ $("specimens").addEventListener("click", (e) => {
   const legend = Object.entries(OP_TEXT).map(([k, t]) => `<span><i class="${k}"></i>${esc(t)}</span>`).join("") + `<span><i class="nop"></i>anything else does nothing</span>`;
   openSheet({
     kind: "Specimen", title: s.name || "Unnamed strain", whenText: `Strain ${s.strain}`,
-    media: `<div class="spec-big">${tiles(s.code)}<p class="legend">${legend}</p></div>`,
+    media: `<div class="spec-big">${tiles(s.code)}<p class="legend">${legend}</p>
+      <div class="full-code"><span class="fc-label">Code</span><code>${bytesOf(s.code).map((b) => OP_CLASS[b] ? `<b class="${OP_CLASS[b]}">${esc(String.fromCharCode(b))}</b>` : "·").join("")}</code>
+      <span class="fc-label">Bytes</span><code class="hex">${s.code.match(/../g).join(" ")}</code></div></div>`,
     body: s.text || "Nobody has looked closely at this one yet. It is one of the largest groups of programs that share the same code right now.",
     stats: [["Alive", s.count ? fmt(s.count) : "rare now"], ["Instructions", `${ops} of 64 bytes`], ...(s.since != null ? [["First seen", `epoch ${fmt(s.since)}`]] : [])],
     more: s.more,

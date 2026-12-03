@@ -98,6 +98,12 @@ figcaption .unit { opacity: .7; }
 .spec-count { font: 400 11.5px var(--mono); color: var(--muted); margin-top: 4px; }
 .spec-big { display: grid; gap: 12px; }
 .spec-big .tiles { --s: min(36px, calc((100vw - 120px) / 8)); gap: 3px; }
+.full-code { display: grid; gap: 4px; }
+.full-code code { font: 400 13px/1.6 var(--mono); color: #4a5866; word-break: break-all; letter-spacing: .04em; }
+.full-code code.hex { word-break: normal; font-size: 11.5px; color: var(--muted); letter-spacing: 0; word-spacing: .2em; }
+.full-code b { font-weight: 500; }
+.full-code .h0 { color: #6fa8f0; } .full-code .h1 { color: #7fd6c2; } .full-code .math { color: #e9a55c; } .full-code .copy { color: #f08f8f; } .full-code .loop { color: #c9a2e8; }
+.fc-label { font: 400 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font: 400 12px var(--mono); color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
