@@ -228,5 +228,45 @@
         "file": "snapshots/epoch-000673280.png"
       }
     ]
+  },
+  {
+    "run": 6,
+    "era": 0,
+    "startedAt": "2026-12-03T03:42:51.850Z",
+    "epochStart": 673280,
+    "epochEnd": 770176,
+    "seconds": 14417,
+    "stop": "budget",
+    "milestones": [],
+    "final": {
+      "epoch": 770176,
+      "run": 6,
+      "entropy": 7.398,
+      "compressedBits": 0.5652,
+      "highOrderEntropy": 6.8328,
+      "copiedShare": 1,
+      "families": 204,
+      "dominantShare": 0.24954,
+      "meanSteps": 7843,
+      "copyEvents": 3,
+      "treeSize": 43436,
+      "luca": {
+        "born": 518162,
+        "gen": 34,
+        "hue": 347,
+        "isOriginal": false,
+        "alive": 0
+      }
+    },
+    "snapshots": [
+      {
+        "epoch": 720896,
+        "file": "snapshots/epoch-000720896.png"
+      },
+      {
+        "epoch": 770176,
+        "file": "snapshots/epoch-000770176.png"
+      }
+    ]
   }
 ]
