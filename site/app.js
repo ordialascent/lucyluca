@@ -180,11 +180,6 @@ function drawCharts() {
     lineChart($(`chart-${k}`), points, { max: c.max ? c.max(top) : undefined, fmtY: c.fmtY, color: c.color, marks });
   }
 }
-const row = $("charts");
-const page = (dir) => row.scrollBy({ left: dir * (row.querySelector("figure")?.offsetWidth + 16 || 300), behavior: "smooth" });
-$("vitals-prev").onclick = () => page(-1);
-$("vitals-next").onclick = () => page(1);
-row.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { page(1); e.preventDefault(); } if (e.key === "ArrowLeft") { page(-1); e.preventDefault(); } });
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
   range = b.dataset.range;
   document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
@@ -276,8 +271,8 @@ $("timeline").addEventListener("click", (ev) => {
 });
 
 // ---------------- specimens ----------------
-// Three programs worth a look: the ones picked and described (data/specimens.json, pinned first),
-// then the largest strains right now (from the stream), named once someone has described them.
+// Programs worth a look, in one sideways row: the ones picked and described (data/specimens.json,
+// pinned first), then the largest strains right now (from the stream), named once described.
 const OP_CLASS = { 60: "h0", 62: "h0", 123: "h1", 125: "h1", 43: "math", 45: "math", 46: "copy", 44: "copy", 91: "loop", 93: "loop" };
 const OP_TEXT = { h0: "< > move the first head", h1: "{ } move the second head", math: "+ − change a byte", copy: ". , copy a byte between the heads", loop: "[ ] loop" };
 const bytesOf = (hex) => Array.from({ length: hex.length / 2 }, (_, i) => parseInt(hex.substr(i * 2, 2), 16));
@@ -293,10 +288,11 @@ function drawSpecimens(strains) {
   const list = [
     ...pinned.map((s) => ({ ...s, count: counts.get(s.strain) })),
     ...strains.filter((s) => !pinned.some((p) => p.strain === s.id)).map((s) => ({ strain: s.id, code: s.code, count: s.count, ...(named.get(s.id) || {}) })),
-  ].slice(0, 3);
+  ];
   const key = JSON.stringify(list.map((s) => [s.strain, s.count, s.name]));
   if (key === specKey) return;
   specKey = key; shownSpecimens = list;
+  $("specimens").classList.toggle("empty-row", !list.length);
   $("specimens").innerHTML = list.length ? list.map((s, i) => `<button class="spec" type="button" data-spec="${i}">
       ${tiles(s.code)}
       <span class="spec-text"><span class="spec-name">${esc(s.name || "Unnamed strain")}</span>
@@ -317,6 +313,15 @@ $("specimens").addEventListener("click", (e) => {
     more: s.more,
   });
 });
+
+// Sideways rows (vital signs, specimens): buttons and arrow keys page through them.
+function pager(row, prev, next) {
+  const page = (dir) => row.scrollBy({ left: dir * ((row.firstElementChild?.offsetWidth || 300) + 16), behavior: "smooth" });
+  prev.onclick = () => page(-1); next.onclick = () => page(1);
+  row.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { page(1); e.preventDefault(); } if (e.key === "ArrowLeft") { page(-1); e.preventDefault(); } });
+}
+pager($("specimens"), $("spec-prev"), $("spec-next"));
+pager($("charts"), $("vitals-prev"), $("vitals-next"));
 
 // ---------------- details ----------------
 function md(src = "") {

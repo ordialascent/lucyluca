@@ -78,8 +78,12 @@ figcaption .unit { opacity: .7; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* Specimens: three programs worth a look. Tiles show the 64 bytes, coloured by instruction. */
-.specimens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-@media (max-width: 860px) { .specimens { grid-template-columns: 1fr; } }
+.specimens { --n: 3; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--n) - 1) * 16px) / var(--n)); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.specimens > * { scroll-snap-align: start; }
+.specimens.empty-row { display: block; }
+.specimens:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
+@media (max-width: 1000px) { .specimens { --n: 2; } }
+@media (max-width: 640px) { .specimens { grid-auto-columns: 86%; } }
 .spec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; text-align: left; padding: 12px; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .spec:hover { border-color: #33475a; }
 .tiles { --s: 15px; display: grid; grid-template-columns: repeat(8, var(--s)); grid-auto-rows: var(--s); gap: 2px; }
