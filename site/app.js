@@ -1,12 +1,12 @@
 import { ChunkReader, colourise } from "./engine/stream.js";
-import { epochAt, timeOf, chunkOf, universeAt } from "./engine/clock.js";
+import { epochAt, timeOf, chunkOf } from "./engine/clock.js";
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const pct = (x) => (x * 100 < 10 ? (x * 100).toFixed(2) : (x * 100).toFixed(1)) + "%";
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const pad = (e) => String(e).padStart(10, "0");
-const LINE = ["#7fd6c2", "#e9a55c", "#c9a2e8", "#7fb0f0", "#f08f8f", "#d6d27f"];
+const ERA_COLOURS = ["#7fd6c2", "#e9a55c", "#c9a2e8", "#7fb0f0", "#f08f8f", "#d6d27f"];
 
 async function getJSON(url, fallback) {
   try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? await r.json() : fallback; } catch { return fallback; }
@@ -63,18 +63,10 @@ const chip = (k, v) => `<span class="chip"><b>${k}</b>${v}</span>`;
 function showVitals(v) {
   $("hud").innerHTML = chip("epoch", fmt(v.epoch)) + chip("copies", pct(v.copiedShare)) + chip("families", fmt(v.families)) +
     chip("largest family", pct(v.dominantShare)) + chip("steps / encounter", fmt(v.meanSteps));
-  $("luca").innerHTML = lucaChip(v);
   $("f-epoch").textContent = fmt(v.epoch);
   $("f-copies").textContent = pct(v.copiedShare);
   $("f-families").textContent = fmt(v.families);
   liveVitals = v;
-}
-function lucaChip(v) {
-  const l = v.luca;
-  if (!l || v.dominantShare * 32400 < 8) return `<span class="chip"><span class="sw" style="background:#5b6875;color:#5b6875"></span>No family has taken hold yet.</span>`;
-  const col = `hsl(${l.hue} 78% 60%)`;
-  const who = l.gen === 0 ? "one of the original random programs" : `a copy made in epoch ${fmt(l.born)}, ${l.gen} generations down from an original`;
-  return `<span class="chip"><span class="sw" style="background:${col};color:${col}"></span>Largest family (${pct(v.dominantShare)}) all descends from ${who}</span>`;
 }
 function badge(mode, text) { const b = $("badge"); b.dataset.mode = mode; $("badge-text").textContent = text; }
 
@@ -117,7 +109,6 @@ async function startPlayer() {
       } catch {
         missing = true; shown = next;
         badge("wait", "Catching up soon");
-        $("live-note").textContent = "The world is computed a little ahead of what you see, and this part isn't ready yet. It plays on as soon as it is.";
         await new Promise((res) => setTimeout(res, 20000));
       }
     }
@@ -128,7 +119,7 @@ async function startPlayer() {
 addEventListener("resize", () => base.width && render(ctx, canvas));
 
 // ---------------- vital signs ----------------
-let range = "hour";
+let range = "event";
 function lineChart(el, points, { max, fmtY, color, marks = [] }) {
   if (points.length < 2) { el.innerHTML = `<div class="empty">Appears once the world has run a few minutes</div>`; return; }
   const W = 400, H = 150, L = 40, R = 10, T = 10, B = 22;
@@ -150,10 +141,11 @@ function lineChart(el, points, { max, fmtY, color, marks = [] }) {
 }
 function drawCharts() {
   const now = launched() ? live() : 0;
-  const from = range === "hour" ? now - world.rate * 3600 : 0;
+  const lastEvent = visibleEntries().find((e) => e.kind !== "start");
+  const from = range === "event" && lastEvent ? lastEvent.epoch : 0;
   const pts = vitals.filter((v) => v.epoch <= now && v.epoch >= from);
   const tail = liveVitals && liveVitals.epoch > (pts.at(-1)?.epoch ?? -1) ? [liveVitals] : [];
-  const marks = visibleEntries().filter((e) => e.kind !== "start").map((e) => ({ epoch: e.epoch, label: e.title, color: e.kind === "branch" ? "#e9a55c" : "#c9a2e8" }));
+  const marks = visibleEntries().filter((e) => e.kind !== "start").map((e) => ({ epoch: e.epoch, label: e.title, color: eraColourAt(e.epoch) }));
   lineChart($("chart-copies"), [...pts, ...tail].map((v) => [v.epoch, v.copiedShare]), { max: 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", marks });
   lineChart($("chart-families"), [...pts, ...tail].map((v) => [v.epoch, v.families]), { fmtY: (v) => fmt(Math.round(v)), color: "#7fb0f0", marks });
   lineChart($("chart-hoe"), pts.map((v) => [v.epoch, v.highOrderEntropy]), { max: Math.max(1, ...pts.map((v) => v.highOrderEntropy)) * 1.15, fmtY: (v) => v.toFixed(1), color: "#e9a55c", marks });
@@ -169,28 +161,42 @@ document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("clic
 const visibleEntries = () => timeline.filter((e) => launched() ? e.epoch <= live() : e.kind === "start").sort((a, b) => b.epoch - a.epoch || (b.order ?? 0) - (a.order ?? 0));
 let shownIds = "";
 
+// Eras carry the colours: the line, the dots and the cards take the colour of the era they fall in.
+const eraColour = (era) => era.color || ERA_COLOURS[Math.max(0, eras.indexOf(era)) % ERA_COLOURS.length];
+const eraAt = (epoch) => eras.find((e) => epoch >= e.from && (e.to == null || epoch < e.to));
+const eraColourAt = (epoch) => { const e = eraAt(epoch); return e ? eraColour(e) : "#5b6875"; };
+
+// A branch: the old line carries straight on and fades out; the new line swings out to one side
+// (alternating left and right) and curves back to the centre above it.
+function forkSvg(id, side) {
+  const x = side > 0 ? 50 : 10;
+  return `<svg class="fork" viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="fade-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="0"><stop offset="0" style="stop-color:var(--below);stop-opacity:.9"/><stop offset=".9" style="stop-color:var(--below);stop-opacity:0"/></linearGradient></defs>
+    <path d="M30 100 L30 6" stroke="url(#fade-${id})" stroke-width="2" stroke-dasharray="2 4" fill="none" vector-effect="non-scaling-stroke"/>
+    <path d="M30 100 C30 84 ${x} 86 ${x} 66 L${x} 36 C${x} 16 30 18 30 0" stroke="var(--c)" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
+
 function drawTimeline() {
   const entries = visibleEntries();
-  const ids = entries.map((e) => e.id).join(",") + "|" + eras.map((e) => `${e.name}${e.from}${e.to}`).join(",");
+  const ids = entries.map((e) => e.id).join(",") + "|" + eras.map((e) => `${e.name}${e.from}${e.to}${e.color}`).join(",");
   if (ids === shownIds) { const n = document.querySelector(".tl .now-epoch"); if (n) n.textContent = `epoch ${fmt(launched() ? live() : 0)}`; return; }
   shownIds = ids;
   const nowEpoch = launched() ? live() : 0;
   const rows = [{ kind: "now", epoch: nowEpoch }, ...entries];
-  const uni = (e) => (world ? universeAt(world, e).n : 0);
   const html = rows.map((r, i) => {
-    const color = LINE[uni(r.epoch) % LINE.length];
-    const below = rows[i + 1] ? LINE[uni(rows[i + 1].epoch) % LINE.length] : null;
-    const row = i + 1;
+    const colour = eraColourAt(r.epoch);
+    const below = rows[i + 1] ? eraColourAt(rows[i + 1].epoch) : "transparent";
+    const style = `grid-row:${i + 1};--c:${colour};--below:${below}`;
     if (r.kind === "now") {
-      return `<li class="row now" style="grid-row:${row};--c:${color};--below:${below ?? "transparent"}"><span class="rail"><i class="dot live"></i></span>
+      return `<li class="row now" style="${style}"><span class="rail"><i class="dot live"></i></span>
         <div class="now-card"><span class="kind">Now</span><span class="now-epoch">epoch ${fmt(r.epoch)}</span></div></li>`;
     }
     const isBranch = r.kind === "branch";
     const thumb = r.image ? `<img src="data/${esc(r.image)}" alt="" loading="lazy" width="240" height="135">` : "";
     const kind = isBranch ? "Branch" : r.kind === "start" ? "Start" : r.kind === "milestone" ? "Milestone" : "Event";
-    const old = isBranch ? LINE[(r.universe - 1 + LINE.length) % LINE.length] : null;
-    return `<li class="row k-${esc(r.kind)}" style="grid-row:${row};--c:${color};--below:${below ?? "transparent"}${old ? `;--old:${old}` : ""}">
-      <span class="rail">${isBranch ? `<svg class="fork" viewBox="0 0 44 100" preserveAspectRatio="none" aria-hidden="true"><path d="M18 100 C18 72 34 72 34 46 L34 0" fill="none" stroke="var(--old)" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>` : ""}<i class="dot"></i></span>
+    return `<li class="row k-${esc(r.kind)}" style="${style}">
+      <span class="rail">${isBranch ? forkSvg(esc(r.id), r.universe % 2 ? 1 : -1) : ""}<i class="dot"></i></span>
       <button class="card" type="button" data-entry="${esc(r.id)}">
         ${thumb}
         <span class="meta"><span class="kind">${kind}</span><span class="ep">epoch ${fmt(r.epoch)}</span></span>
@@ -198,12 +204,11 @@ function drawTimeline() {
         <span class="arrow" aria-hidden="true">▸</span>
       </button></li>`;
   });
-  // Era bands, on the rows whose epochs they cover. Eras are drawn in hindsight; an open era
-  // (no end yet) reaches up to now.
+  // Era bands, on the rows whose epochs they cover. An open era (no end yet) reaches up to now.
   const bands = eras.map((era) => {
     const inEra = rows.map((r, i) => (r.epoch >= era.from && (era.to == null || r.epoch < era.to) && (r.kind !== "now" || era.to == null) ? i + 1 : 0)).filter(Boolean);
     if (!inEra.length) return "";
-    return `<li class="era" style="grid-row:${Math.min(...inEra)} / ${Math.max(...inEra) + 1}"><button type="button" data-era="${esc(era.id)}"><span>${esc(era.name)}</span></button></li>`;
+    return `<li class="era" style="grid-row:${Math.min(...inEra)} / ${Math.max(...inEra) + 1};--ec:${eraColour(era)}"><button type="button" data-era="${esc(era.id)}"><span>${esc(era.name)}</span></button></li>`;
   });
   $("timeline").innerHTML = html.join("") + bands.join("");
 }
@@ -284,7 +289,6 @@ function counts() {
   $("f-branches").textContent = fmt(shownEntries.filter((e) => e.kind === "branch").length);
 }
 counts();
-if (world) $("live-note").textContent = `Everyone sees the same moment. The world moves at ${world.rate === 1 ? "one epoch" : `${world.rate} epochs`} per second, and it never pauses, rewinds or restarts.`;
 drawTimeline();
 startPlayer();
 if (world) { drawCharts(); setInterval(() => { drawCharts(); drawTimeline(); counts(); }, 5000); }
