@@ -281,7 +281,8 @@ $("timeline").addEventListener("click", (ev) => {
 const OP_CLASS = { 60: "h0", 62: "h0", 123: "h1", 125: "h1", 43: "math", 45: "math", 46: "copy", 44: "copy", 91: "loop", 93: "loop" };
 const OP_TEXT = { h0: "< > move the first head", h1: "{ } move the second head", math: "+ − change a byte", copy: ". , copy a byte between the heads", loop: "[ ] loop" };
 const bytesOf = (hex) => Array.from({ length: hex.length / 2 }, (_, i) => parseInt(hex.substr(i * 2, 2), 16));
-const tiles = (hex) => `<span class="tiles" aria-hidden="true">${bytesOf(hex).map((b) => `<i class="${OP_CLASS[b] || "nop"}"></i>`).join("")}</span>`;
+// The program as an 8x8 grid: each instruction on a tile in its colour, every other byte a dim dot.
+const tiles = (hex) => `<span class="tiles" role="img" aria-label="Code: ${esc(codeText(hex))}">${bytesOf(hex).map((b) => OP_CLASS[b] ? `<i class="${OP_CLASS[b]}">${esc(String.fromCharCode(b))}</i>` : `<i class="nop">·</i>`).join("")}</span>`;
 const codeText = (hex) => bytesOf(hex).map((b) => (OP_CLASS[b] ? String.fromCharCode(b) : "·")).join("");
 let specKey = "", shownSpecimens = [];
 function drawSpecimens(strains) {
@@ -300,8 +301,7 @@ function drawSpecimens(strains) {
       ${tiles(s.code)}
       <span class="spec-text"><span class="spec-name">${esc(s.name || "Unnamed strain")}</span>
       <span class="spec-line">${esc(s.line || "Not described yet")}</span>
-      <span class="spec-count">${s.count ? `${fmt(s.count)} alive` : "rare now"}</span></span>
-      <code class="spec-code">${esc(codeText(s.code))}</code></button>`).join("")
+      <span class="spec-count">${s.count ? `${fmt(s.count)} alive` : "rare now"}</span></span></button>`).join("")
     : `<p class="small">No program stands out yet. Once at least 8 programs share the same code, the largest groups show up here.</p>`;
 }
 $("specimens").addEventListener("click", (e) => {
@@ -311,7 +311,7 @@ $("specimens").addEventListener("click", (e) => {
   const legend = Object.entries(OP_TEXT).map(([k, t]) => `<span><i class="${k}"></i>${esc(t)}</span>`).join("") + `<span><i class="nop"></i>anything else does nothing</span>`;
   openSheet({
     kind: "Specimen", title: s.name || "Unnamed strain", whenText: `Strain ${s.strain}`,
-    media: `<div class="spec-big">${tiles(s.code)}<code class="spec-code">${esc(codeText(s.code))}</code><p class="legend">${legend}</p></div>`,
+    media: `<div class="spec-big">${tiles(s.code)}<p class="legend">${legend}</p></div>`,
     body: s.text || "Nobody has looked closely at this one yet. It is one of the largest groups of programs that share the same code right now.",
     stats: [["Alive", s.count ? fmt(s.count) : "rare now"], ["Instructions", `${ops} of 64 bytes`], ...(s.since != null ? [["First seen", `epoch ${fmt(s.since)}`]] : [])],
     more: s.more,

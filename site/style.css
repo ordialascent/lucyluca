@@ -80,10 +80,11 @@ figcaption .unit { opacity: .7; }
 /* Specimens: three programs worth a look. Tiles show the 64 bytes, coloured by instruction. */
 .specimens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 860px) { .specimens { grid-template-columns: 1fr; } }
-.spec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; align-items: center; text-align: left; padding: 12px; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.spec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; text-align: left; padding: 12px; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .spec:hover { border-color: #33475a; }
-.tiles { display: grid; grid-template-columns: repeat(8, 9px); grid-auto-rows: 9px; gap: 1px; }
-.tiles i { border-radius: 1.5px; background: #1a2530; }
+.tiles { --s: 15px; display: grid; grid-template-columns: repeat(8, var(--s)); grid-auto-rows: var(--s); gap: 2px; }
+.tiles i { display: grid; place-items: center; border-radius: 2px; background: #1a2530; color: var(--bg); font: 500 calc(var(--s) * .72)/1 var(--mono); font-style: normal; }
+.tiles i.nop { color: #3a4855; }
 .tiles .h0, .legend .h0 { background: #6fa8f0; } .tiles .h1, .legend .h1 { background: #7fd6c2; }
 .tiles .math, .legend .math { background: #e9a55c; } .tiles .copy, .legend .copy { background: #f08f8f; }
 .tiles .loop, .legend .loop { background: #c9a2e8; } .legend .nop { background: #1a2530; border: 1px solid var(--line); }
@@ -91,10 +92,8 @@ figcaption .unit { opacity: .7; }
 .spec-name { font: 500 16px/1.25 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spec-line { color: var(--muted); font-size: 13.5px; }
 .spec-count { font: 400 11.5px var(--mono); color: var(--muted); margin-top: 4px; }
-.spec-code { grid-column: 1 / -1; font: 400 11px/1.5 var(--mono); color: #8494a2; word-break: break-all; letter-spacing: .02em; }
 .spec-big { display: grid; gap: 12px; }
-.spec-big .tiles { grid-template-columns: repeat(8, 22px); grid-auto-rows: 22px; gap: 3px; }
-.spec-big .spec-code { font-size: 13px; }
+.spec-big .tiles { --s: min(36px, calc((100vw - 120px) / 8)); gap: 3px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font: 400 12px var(--mono); color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
