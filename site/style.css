@@ -87,6 +87,7 @@ figcaption .unit { opacity: .7; }
 .row.now .rail::before { display: none; }
 .row:last-of-type .rail::after { display: none; }
 .dot { position: absolute; left: 11px; top: calc(50% - 7px); width: 14px; height: 14px; border-radius: 50%; background: var(--bg); border: 2px solid var(--c); z-index: 1; }
+.gap { position: absolute; top: 100%; right: 23px; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; font: 400 9.5px/1 var(--mono); letter-spacing: .04em; color: #5d6b78; white-space: nowrap; pointer-events: none; z-index: 2; font-variant-numeric: tabular-nums; }
 .dot.live { background: #ff6b6b; border-color: #ff6b6b; box-shadow: 0 0 10px #ff6b6b; animation: pulse 1.6s ease-in-out infinite; }
 .k-milestone .dot { background: var(--c); box-shadow: 0 0 10px var(--c); }
 .k-start .dot { background: var(--c); }
@@ -135,6 +136,7 @@ figcaption .unit { opacity: .7; }
   .rail::before, .rail::after { left: 14px; }
   .dot { left: 8px; } .k-branch .dot { left: 6px; }
   .fork { left: -15px; }
+  .gap { right: 20px; }
   .card { grid-template-columns: 72px minmax(0, 1fr) auto; column-gap: 10px; }
   .card img { width: 72px; height: 40px; }
 }
