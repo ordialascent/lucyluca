@@ -7,7 +7,6 @@ const pct = (x) => (x * 100 < 10 ? (x * 100).toFixed(2) : (x * 100).toFixed(1)) 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const pad = (e) => String(e).padStart(10, "0");
 const LINE = ["#7fd6c2", "#e9a55c", "#c9a2e8", "#7fb0f0", "#f08f8f", "#d6d27f"];
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 async function getJSON(url, fallback) {
   try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? await r.json() : fallback; } catch { return fallback; }
@@ -15,10 +14,13 @@ async function getJSON(url, fallback) {
 async function getLines(url) {
   try { const r = await fetch(url, { cache: "no-cache" }); if (!r.ok) return []; return (await r.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; }
 }
+// Chunks are stored gzipped; a server may already have unpacked them, so check before unpacking.
 async function getChunk(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return new ChunkReader(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()));
+  let bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  return new ChunkReader(bytes);
 }
 function age(ms) {
   if (ms < 0) return "0m";
@@ -77,7 +79,7 @@ function lucaChip(v) {
 function badge(mode, text) { const b = $("badge"); b.dataset.mode = mode; $("badge-text").textContent = text; }
 
 // Playback. The browser never computes the world: it plays the recorded stream at the world's
-// pace, in step with the clock. On load it replays the last couple of minutes quickly, then goes live.
+// pace, in step with the clock, so it is live from the first frame.
 const chunks = new Map();
 async function chunkFor(epoch) {
   const from = chunkOf(world, epoch);
@@ -85,8 +87,7 @@ async function chunkFor(epoch) {
   for (const k of chunks.keys()) if (k < from - world.chunk) chunks.delete(k);
   return chunks.get(from);
 }
-let shown = -1, replayUntil = -1, liveVitals = null, missing = false;
-const REPLAY = 240, REPLAY_SPEED = 40;   // epochs, epochs per second
+let shown = -1, liveVitals = null, missing = false;
 
 async function startPlayer() {
   if (!world) { badge("off", "Offline"); return; }
@@ -102,24 +103,16 @@ async function startPlayer() {
     tick();
     return;
   }
-  const index = await getJSON("stream/index.json", { first: 0 });
-  shown = Math.max(index.first ?? 0, live() - (reduceMotion ? 0 : REPLAY));
-  replayUntil = live();
-  let last = performance.now();
-  const step = async (t) => {
-    const dt = (t - last) / 1000; last = t;
-    const target = live();
+  const step = async () => {
+    const next = live();
     $("f-age").textContent = age(Date.now() - Date.parse(world.launch));
-    let next;
-    if (shown < replayUntil) { next = Math.min(target, shown + Math.max(1, Math.round(dt * REPLAY_SPEED))); badge("replay", "Replay · catching up"); }
-    else next = target;
     if (next !== shown || missing) {
       try {
         const r = await chunkFor(next);
         paintCanvas(r, next - r.from);
         showVitals(r.vitals(next - r.from));
         shown = next; missing = false;
-        if (shown >= replayUntil) badge("live", "Live");
+        badge("live", "Live");
         if (next - r.from > world.chunk * 0.6) chunkFor(r.from + world.chunk).catch(() => {});
       } catch {
         missing = true; shown = next;
@@ -285,13 +278,16 @@ function openEra(era) {
 }
 
 // ---------------- go ----------------
-if (world && launched()) $("eyebrow").textContent = `Live · ${universeAt(world, live()).n ? `Branch ${universeAt(world, live()).n}` : "The original universe"}`;
-else if (world?.launch) $("eyebrow").textContent = `Starts ${new Date(world.launch).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
-else $("eyebrow").textContent = "Coming soon";
+function counts() {
+  const shownEntries = visibleEntries().filter((e) => e.kind !== "start");
+  $("f-events").textContent = fmt(shownEntries.length);
+  $("f-branches").textContent = fmt(shownEntries.filter((e) => e.kind === "branch").length);
+}
+counts();
 if (world) $("live-note").textContent = `Everyone sees the same moment. The world moves at ${world.rate === 1 ? "one epoch" : `${world.rate} epochs`} per second, and it never pauses, rewinds or restarts.`;
 drawTimeline();
 startPlayer();
-if (world) { drawCharts(); setInterval(() => { drawCharts(); drawTimeline(); }, 5000); }
+if (world) { drawCharts(); setInterval(() => { drawCharts(); drawTimeline(); counts(); }, 5000); }
 // New entries and fresh records are published while the page is open: pick them up now and then.
 const refill = (arr, fresh) => { if (fresh.length) arr.splice(0, arr.length, ...fresh); };
 setInterval(async () => {
