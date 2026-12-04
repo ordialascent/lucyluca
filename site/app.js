@@ -317,7 +317,7 @@ $("specimens").addEventListener("click", (e) => {
   const ops = bytesOf(s.code).filter((x) => OP_CLASS[x]).length;
   const legend = Object.entries(OP_TEXT).map(([k, t]) => `<span><i class="${k}"></i>${esc(t)}</span>`).join("") + `<span><i class="nop"></i>anything else does nothing</span>`;
   openSheet({
-    kind: "Specimen", title: s.name || "Unnamed strain", whenText: `Strain ${s.strain}`,
+    kind: "Strain specimen", title: s.name || "Unnamed strain", whenText: `Strain ${s.strain}`,
     media: `<div class="spec-big">${runnerHtml()}<p class="legend">${legend}</p>
       <div class="full-code"><span class="fc-label">Code ${copyBtn(codeText(s.code), "code")}</span><code>${bytesOf(s.code).map((b) => OP_CLASS[b] ? `<b class="${OP_CLASS[b]}">${esc(String.fromCharCode(b))}</b>` : "·").join("")}</code>
       <span class="fc-label">Bytes ${copyBtn(s.code.match(/../g).join(" "), "bytes")}</span><code class="hex">${s.code.match(/../g).join(" ")}</code></div></div>`,

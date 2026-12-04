@@ -52,10 +52,10 @@
 
   <section aria-labelledby="h-specimens">
     <div class="section-head">
-      <h2 id="h-specimens">Specimens</h2>
-      <div class="pager"><button type="button" id="spec-prev" aria-label="Previous specimens">‹</button><button type="button" id="spec-next" aria-label="More specimens">›</button></div>
+      <h2 id="h-specimens">Strain specimens</h2>
+      <div class="pager"><button type="button" id="spec-prev" aria-label="Previous strain specimens">‹</button><button type="button" id="spec-next" aria-label="More strain specimens">›</button></div>
     </div>
-    <div class="specimens" id="specimens" tabindex="0" aria-label="Specimens, scroll sideways for more"></div>
+    <div class="specimens" id="specimens" tabindex="0" aria-label="Strain specimens, scroll sideways for more"></div>
   </section>
 
   <section aria-labelledby="h-timeline">
@@ -76,7 +76,7 @@
         <dt>,</dt><dd>Copy the byte under head 2 to head 1.</dd>
         <dt>[ ]</dt><dd>A loop: <code>[</code> jumps past its matching <code>]</code> if the byte under head 1 is zero, and <code>]</code> jumps back to its <code>[</code> if it isn't. If a bracket has to jump but has no partner, the run ends.</dd>
       </dl>
-      <p>The run ends at the last byte of the tape or after 8,192 steps. Then the tape is split back into two programs. A program that copies itself does it with these few instructions, usually a loop that walks the heads along and copies byte after byte. In Specimens, every program can be run step by step against a neighbour, exactly as in the soup.</p>
+      <p>The run ends at the last byte of the tape or after 8,192 steps. Then the tape is split back into two programs. A program that copies itself does it with these few instructions, usually a loop that walks the heads along and copies byte after byte. In Strain specimens, every program can be run step by step against a neighbour, exactly as in the soup.</p>
       <p>What the vital signs measure:</p>
       <dl class="glossary">
         <dt>Copies</dt><dd>The share of programs that were overwritten with most of a neighbour's code (at least 48 of their 64 bytes).</dd>
