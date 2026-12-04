@@ -27,3 +27,26 @@
 {"epoch":81152,"id":"strains-change","text":"Strains went from 154 to 100.","universe":0}
 {"epoch":83968,"id":"new-leader","text":"A different family now leads: the one from cell 1727 (15.0% of the soup).","universe":0}
 {"epoch":89600,"id":"strains-change","text":"Strains went from 98 to 149.","universe":0}
+{"epoch":102656,"id":"strains-change","text":"Strains went from 157 to 99.","universe":0}
+{"epoch":107264,"id":"strains-change","text":"Strains went from 71 to 120.","universe":0}
+{"epoch":110336,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (15.4% of the soup).","universe":0}
+{"epoch":121600,"id":"new-leader","text":"A different family now leads: the one from cell 1727 (18.9% of the soup).","universe":0}
+{"epoch":123904,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (19.0% of the soup).","universe":0}
+{"epoch":125184,"id":"strains-change","text":"Strains went from 175 to 114.","universe":0}
+{"epoch":128512,"id":"new-leader","text":"A different family now leads: the one from cell 1727 (18.2% of the soup).","universe":0}
+{"epoch":128768,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 29185 to epoch 34916.","universe":0}
+{"epoch":130560,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (22.5% of the soup).","universe":0}
+{"epoch":132608,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 34916 to epoch 35125.","universe":0}
+{"epoch":137472,"id":"strains-change","text":"Strains went from 109 to 170.","universe":0}
+{"epoch":137984,"id":"new-leader","text":"A different family now leads: the one from cell 27308 (19.3% of the soup).","universe":0}
+{"epoch":140032,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (20.4% of the soup).","universe":0}
+{"epoch":141824,"id":"new-leader","text":"A different family now leads: the one from cell 27308 (19.7% of the soup).","universe":0}
+{"epoch":143360,"id":"strains-change","text":"Strains went from 142 to 89.","universe":0}
+{"epoch":144640,"id":"strains-change","text":"Strains went from 130 to 79.","universe":0}
+{"epoch":145152,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (23.6% of the soup).","universe":0}
+{"epoch":146432,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (26.2% of the soup).","universe":0}
+{"epoch":147456,"id":"strains-change","text":"Strains went from 78 to 121.","universe":0}
+{"epoch":147968,"id":"strains-change","text":"Strains went from 98 to 151.","universe":0}
+{"epoch":148224,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (29.2% of the soup).","universe":0}
+{"epoch":149248,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (34.6% of the soup).","universe":0}
+{"epoch":151296,"id":"strains-change","text":"Strains went from 123 to 188.","universe":0}
