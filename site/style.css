@@ -30,9 +30,13 @@ a { color: var(--amber); }
 h1 { font: 700 clamp(36px, 6vw, 64px)/1 var(--display); letter-spacing: -.015em; margin: 0; }
 h2 { font: 500 22px/1.2 var(--display); margin: 0 0 14px; }
 /* The daily lab check: a countdown above the title and on the timeline's "now" row. */
-.check { display: block; margin: 0 0 12px; font: 500 11.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; font-variant-numeric: tabular-nums; color: #ffd76a; }
+/* Plain text while counting down. While a check is under way, a box fades in and out around it. */
+.check { --y: #ffd76a; display: block; width: fit-content; margin: 0 0 7px -9px; padding: 5px 9px; border: 1px solid transparent; border-radius: 4px; font: 500 11.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; font-variant-numeric: tabular-nums; color: var(--y); }
 .check[hidden] { display: none; }
-.now-card .check { display: inline; margin: 0; font-size: 11px; letter-spacing: .08em; }
+.check[data-state="busy"] { animation: checking 2.4s ease-in-out infinite; }
+@keyframes checking { 50% { background: color-mix(in srgb, var(--y) 12%, transparent); border-color: color-mix(in srgb, var(--y) 45%, transparent); } }
+.now-card .check { display: inline-block; margin: 0 0 0 -7px; padding: 3px 7px; font-size: 11px; letter-spacing: .08em; }
+@media (prefers-reduced-motion: reduce) { .check[data-state="busy"] { animation: none; background: color-mix(in srgb, var(--y) 9%, transparent); border-color: color-mix(in srgb, var(--y) 35%, transparent); } }
 .lede { color: var(--muted); max-width: 64ch; margin: 12px 0 0; }
 .small { color: var(--muted); font-size: 13.5px; max-width: 64ch; margin: 12px 0 0; }
 
