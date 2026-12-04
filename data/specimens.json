@@ -1,3 +1,13 @@
 {
-  "specimens": []
+  "specimens": [
+    {
+      "strain": "75aa02cc",
+      "code": "ac9d8966c1d148e1d2094dd7dfbc8917ed6d04d9b15b3c2c887d6366c3767a4e34936c555d317de72c3c14228407f55be4f572f536589caba63f7e351b93aa1d",
+      "name": "The Mirror",
+      "line": "copies itself back to front",
+      "pin": true,
+      "since": 36000,
+      "text": "The most common program in the soup today, from the leading family. When it runs first in an encounter, a short loop walks one head backwards and the other forwards, copying a byte at each step. Its neighbour ends up as a perfect mirror image of it, all 64 bytes.\n\nHow a mirror image keeps the family going is not clear yet. Run it to watch the loop at work."
+    }
+  ]
 }

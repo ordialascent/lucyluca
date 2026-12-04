@@ -12,5 +12,46 @@
       "Random seed": "20261203",
       "Mutation": "0.024% of bytes per epoch"
     }
+  },
+  {
+    "id": "copiers-appear",
+    "kind": "milestone",
+    "epoch": 25856,
+    "title": "The first copiers",
+    "image": "moments/copiers-appear.png",
+    "replay": "moments/copiers-appear.bin.gz",
+    "text": "After three and a half hours of noise, something new: programs that write a copy of themselves into their neighbour. Within 256 epochs, the share of programs made by copying jumped from 1% to 11%.\n\nThere was a false start a little earlier, at epoch 24,320: a burst of identical programs that faded again within a thousand epochs. This time it held.\n\nEach coloured patch is a family: everything copied, generation after generation, from one original program. Nothing in the rules rewards copying. These programs spread simply because they copy.",
+    "stats": {
+      "Copies": "1.4% → 10.9%",
+      "Families": "17",
+      "Steps per encounter": "675 → 7,061"
+    }
+  },
+  {
+    "id": "all-copies",
+    "kind": "milestone",
+    "epoch": 63744,
+    "title": "No originals left",
+    "image": "moments/all-copies.png",
+    "text": "Every one of the 32,400 programs has now been overwritten by a copy at least once. The last of the original random programs is gone, almost nine hours in.\n\nFrom here on, copiers only copy over other copiers. About 250 families share the soup, and the largest holds 17% of it.",
+    "stats": {
+      "Copies": "100%",
+      "Families": "256",
+      "Largest family": "17%"
+    }
+  },
+  {
+    "id": "nine-families",
+    "kind": "event",
+    "epoch": 151296,
+    "title": "Down to nine families",
+    "image": "moments/nine-families.png",
+    "replay": "moments/nine-families.bin.gz",
+    "text": "The families are thinning out. Twelve hours ago there were about 250. Now nine are left, and the one from cell 20,264 holds 38% of the soup.\n\nFor most of the night, a handful of families took turns in the lead. Since about epoch 145,000, this one has pulled ahead. Its most common program writes a copy of itself, back to front, over its neighbour.\n\nFewer families does not mean less variety: about 15,000 different programs are alive, and mutations keep making new ones.",
+    "stats": {
+      "Families": "9",
+      "Largest family": "38%",
+      "Distinct programs": "15,452"
+    }
   }
 ]

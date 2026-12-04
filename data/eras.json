@@ -1,9 +1,26 @@
 [
   {
     "id": "era-1",
-    "name": "The beginning",
+    "name": "The quiet soup",
     "from": 0,
+    "to": 25600,
+    "drawn": "2026-12-04",
+    "text": "Random programs meet and scramble each other. Now and then a few identical programs turn up and vanish again. Nothing lasts."
+  },
+  {
+    "id": "era-2",
+    "name": "Copiers spread",
+    "from": 25600,
+    "to": 63744,
+    "drawn": "2026-12-04",
+    "text": "Programs that copy themselves appear and spread from a few spots until every program in the soup has been overwritten by a copy."
+  },
+  {
+    "id": "era-3",
+    "name": "Families compete",
+    "from": 63744,
     "to": null,
-    "text": "Everything so far. Eras are drawn in hindsight, once later events show where one chapter ends and the next begins, so this one stays open until then."
+    "drawn": "2026-12-04",
+    "text": "Only copiers are left, and they copy over each other. Hundreds of families shrink to a handful. This era stays open until something changes the picture."
   }
 ]

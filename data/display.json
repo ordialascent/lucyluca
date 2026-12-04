@@ -1,3 +1,11 @@
 {
-  "vitals": ["copies", "hoe", "distinct", "steps", "strains", "families", "largest"]
+  "vitals": [
+    "families",
+    "largest",
+    "distinct",
+    "strains",
+    "copies",
+    "steps",
+    "hoe"
+  ]
 }
