@@ -150,7 +150,7 @@ function lineChart(el, points, { max, fmtY, color, marks = [] }) {
   const mono = `fill="#8494a2" font-size="10" font-family="JetBrains Mono, monospace"`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">
     ${[0, yMax / 2, yMax].map((t) => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#1c2833"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end" ${mono}>${fmtY(t)}</text>`).join("")}
-    <text x="${L}" y="${H - 6}" ${mono}>epoch ${fmt(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" ${mono}>${fmt(x1)}</text>
+    <text x="${L}" y="${H - 6}" ${mono}>epoch ${fmt(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" ${mono}>now<title>Epoch ${fmt(x1)}</title></text>
     ${marks.filter((m) => m.epoch > x0 && m.epoch <= x1).map((m) => `<line x1="${X(m.epoch)}" x2="${X(m.epoch)}" y1="${T}" y2="${H - B}" stroke="${m.color}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"><title>${esc(m.label)}</title></line>`).join("")}
     <path d="${d}L${X(x1)},${Y(0)}L${X(x0)},${Y(0)}Z" fill="${color}" fill-opacity=".12"/>
     <path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
@@ -161,16 +161,16 @@ function lineChart(el, points, { max, fmtY, color, marks = [] }) {
 // data/display.json and changes as the world does. `live`: also shown in the live readout,
 // so the newest point can come straight from the stream.
 const CHARTS = {
-  copies: { label: "Copies", get: (v) => v.copiedShare, max: () => 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", live: true },
-  hoe: { label: "High-order entropy", get: (v) => v.highOrderEntropy, max: (m) => Math.max(1, m * 1.15), fmtY: (v) => v.toFixed(1), color: "#e9a55c" },
+  copies: { label: "Copies", get: (v) => v.copiedShare, max: () => 1, fmtY: (v) => Math.round(v * 100) + "%", color: "#7fd6c2", live: true, val: pct },
+  hoe: { label: "High-order entropy", get: (v) => v.highOrderEntropy, max: (m) => Math.max(1, m * 1.15), fmtY: (v) => v.toFixed(1), color: "#e9a55c", val: (v) => v.toFixed(2) },
   distinct: { label: "Distinct programs", get: (v) => v.distinct, fmtY: (v) => fmt(Math.round(v)), color: "#6fa8f0" },
   steps: { label: "Steps per encounter", get: (v) => v.meanSteps, fmtY: (v) => fmt(Math.round(v)), color: "#c9a2e8", live: true },
   strains: { label: "Strains", get: (v) => v.strains, fmtY: (v) => fmt(Math.round(v)), color: "#d6d27f" },
   families: { label: "Families", get: (v) => v.families, fmtY: (v) => fmt(Math.round(v)), color: "#8fd0e8", live: true },
-  largest: { label: "Largest family", get: (v) => v.dominantShare, fmtY: (v) => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%", color: "#f08f8f", live: true },
+  largest: { label: "Largest family", get: (v) => v.dominantShare, fmtY: (v) => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%", color: "#f08f8f", live: true, val: pct },
 };
 const order = [...(display.vitals || []).filter((k) => CHARTS[k]), ...Object.keys(CHARTS).filter((k) => !(display.vitals || []).includes(k))];
-$("charts").innerHTML = order.map((k) => `<figure><figcaption>${CHARTS[k].label}</figcaption><div class="chart" id="chart-${k}"></div></figure>`).join("");
+$("charts").innerHTML = order.map((k) => `<figure><figcaption><span>${CHARTS[k].label}</span><span class="val" id="val-${k}"></span></figcaption><div class="chart" id="chart-${k}"></div></figure>`).join("");
 function drawCharts() {
   const now = launched() ? live() : 0;
   const lastEvent = visibleEntries().find((e) => e.kind !== "start");
@@ -183,6 +183,10 @@ function drawCharts() {
     const points = [...pts, ...(c.live ? tail : [])].filter((v) => c.get(v) != null).map((v) => [v.epoch, c.get(v)]);
     const top = Math.max(0, ...points.map((p) => p[1]));
     lineChart($(`chart-${k}`), points, { max: c.max ? c.max(top) : undefined, fmtY: c.fmtY, color: c.color, marks });
+    // The newest value, at the right of the caption.
+    const last = points.at(-1);
+    $(`val-${k}`).textContent = last ? (c.val || ((v) => fmt(Math.round(v))))(last[1]) : "";
+    $(`val-${k}`).title = last ? `At epoch ${fmt(last[0])}` : "";
   }
 }
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
