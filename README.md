@@ -38,8 +38,8 @@ The world plays at a fixed pace from its launch: **2 epochs per second**. Every 
 time has exactly one epoch, so everyone watching sees the same thing.
 
 Computing the soup takes far more than a phone can do (up to a third of a second per epoch on a
-laptop once copiers fill it), so browsers never compute it. Four times a day the
-`Run the world` workflow computes the world ahead of the live moment and records it as a
+laptop once copiers fill it), so browsers never compute it. Twice a day, `sim/top-up.sh` tops
+the world up to about 40 hours ahead of the live moment and records it as a
 **stream**: the picture, epoch by epoch, stored as the cells that changed. The page plays that
 stream in step with the clock. When it loads, it replays the last two minutes quickly and then
 switches to live.
@@ -82,6 +82,7 @@ a new entry in `data/world.json` and on the timeline, with the reason for the ch
 ```sh
 npm test
 node sim/advance.js --ahead-hours 1        # compute the world (writes data/ and state/)
+sim/top-up.sh 40                           # top the live world up to 40h ahead and publish it (needs push access)
 node sim/moment.js --id my-moment --from 1000 --at 1100 --to 1200   # picture + replay of a moment
 npm run serve                              # build _site/ and serve it on :8000
 ```
