@@ -509,6 +509,177 @@ if (check) {
   setInterval(async () => { if (document.querySelector(".check[data-state=busy]")) check = (await getJSON("data/check.json", null)) || check; }, 60000);
 }
 
+// ---------------- lineage ----------------
+// Families as rivers growing upward, branches sprouting inside them (data/lineage.json, hourly).
+// Only rows that have aired are drawn. Each hour gets height by how much changed in it, so quiet
+// stretches are squeezed and eventful ones get room.
+const LN = { data: null, sel: null, key: "", geo: null, open: false };
+const SOUP = 32400, LN_FAMILY = 648, LN_SHOW = 2500;
+async function loadLineage() { const d = await getJSON("data/lineage.json", null); if (d) { LN.data = d; LN.key = ""; } }
+function lineageModel() {
+  const d = LN.data; if (!d || !launched()) return null;
+  const now = live(), rows = d.rows.filter((r) => r.e <= now);
+  const first = rows.findIndex((r) => Object.keys(r.s).length);
+  if (first < 0) return null;
+  const R = rows.slice(Math.max(0, first - 1)), T = R.map((r) => r.e), K = R.length;
+  const nodes = d.nodes, depth = {}, peak = {}, hue = {};
+  const dep = (k) => depth[k] ?? (depth[k] = nodes[k]?.parent && nodes[nodes[k].parent] ? dep(nodes[k].parent) + 1 : 0);
+  for (const r of R) { for (const k in r.s) if (r.s[k] > (peak[k] || 0)) peak[k] = r.s[k]; Object.assign(hue, r.h); }
+  const keys = Object.keys(peak).filter((k) => nodes[k]);
+  const isFam = (k) => k[0] === "F";
+  const show = (k) => (isFam(k) ? peak[k] >= LN_FAMILY : dep(k) <= 3 && peak[k] >= LN_SHOW);
+  const up = (k) => { let p = nodes[k].parent; while (p && nodes[p] && !show(p)) p = nodes[p].parent; return p && nodes[p] ? p : null; };
+  const kids = {};
+  for (const k of keys) if (!isFam(k) && show(k)) { const p = up(k); if (p && show(p)) (kids[p] ??= []).push(k); }
+  for (const k in kids) kids[k].sort((a, b) => nodes[a].born - nodes[b].born);
+  const fams = keys.filter((k) => isFam(k) && show(k)).sort((a, b) => (hue[nodes[a].fam] ?? 0) - (hue[nodes[b].fam] ?? 0));
+  // Branch names: family cell, then letters in the order branches were first picked.
+  const label = {};
+  for (const f of fams) {
+    label[f] = `family ${nodes[f].fam}`;
+    keys.filter((k) => !isFam(k) && show(k) && nodes[k].fam === nodes[f].fam).sort((a, b) => nodes[a].seen - nodes[b].seen || nodes[a].born - nodes[b].born)
+      .forEach((k, i) => (label[k] = `${nodes[f].fam}·${i < 26 ? String.fromCharCode(65 + i) : String.fromCharCode(64 + Math.floor(i / 26)) + String.fromCharCode(65 + (i % 26))}`));
+  }
+  const size = (k, key) => R[k].s[key] || 0;
+  // Positions in soup units, per row: families side by side after the grey, branches centred inside.
+  const pos = R.map((_, k) => {
+    const p = {}, grey = SOUP - fams.reduce((a, f) => a + size(k, f), 0);
+    const place = (key, x0, w) => { p[key] = [x0, x0 + w]; const ks = (kids[key] || []).filter((c) => size(k, c) > 0);
+      const tot = Math.min(w, ks.reduce((a, c) => a + size(k, c), 0)); let cx = x0 + (w - tot) / 2;
+      for (const c of ks) { const cw = Math.min(size(k, c), x0 + w - cx); place(c, cx, cw); cx += cw; } };
+    let x = grey; for (const f of fams) { const w = size(k, f); place(f, x, w); x += w; }
+    return p;
+  });
+  // Heights: each hour as tall as what changed in it; aired timeline entries add room.
+  const shown = keys.filter(show), h = [0];
+  for (let k = 1; k < K; k++) {
+    const change = shown.reduce((a, key) => a + Math.abs(size(k, key) - size(k - 1, key)), 0) / SOUP / 2;
+    const ev = timeline.some((e) => e.epoch > T[k - 1] && e.epoch <= T[k] && e.kind !== "start") ? 20 : 0;
+    h.push(8 + 32 * Math.min(1, change / 0.4) + ev);
+  }
+  const tail = Math.max(10, ((now - T[K - 1]) / (world.rate * 3600)) * 30);
+  return { R, T, K, nodes, show, up, kids, fams, label, size, pos, h, tail, now, isFam, hue, peak, dep };
+}
+function lineageColour(m, k) {
+  const n = m.nodes[k], hh = m.hue[n.fam] ?? 200, d = Math.min(m.dep(k), 4);
+  return `hsl(${hh} ${48 + d * 8}% ${26 + d * 11}%)`;
+}
+function drawLineage(force) {
+  if (!LN.open) return;
+  const fig = $("ln-fig"), svg = $("ln-svg"), m = lineageModel();
+  if (!m) { fig.style.height = ""; svg.innerHTML = ""; fig.querySelector(".ln-empty") || fig.insertAdjacentHTML("beforeend", `<p class="ln-empty">No family is big enough to draw yet.</p>`); $("ln-card").hidden = true; return; }
+  fig.querySelector(".ln-empty")?.remove(); $("ln-card").hidden = false;
+  const top = 18, bot = 30, H = top + bot + m.tail + m.h.reduce((a, b) => a + b, 0);
+  const key = [m.K, m.now >> 9, LN.sel, fig.clientWidth].join(":");
+  if (!force && key === LN.key) return;
+  LN.key = key;
+  fig.style.height = Math.round(H) + "px";
+  const W = fig.clientWidth, L = 8, R = 8;
+  // y of each row, from the bottom up; epochs between rows are interpolated
+  const Y = []; let acc = H - bot; for (let k = 0; k < m.K; k++) { acc -= m.h[k]; Y.push(acc); }
+  const yLive = Y[m.K - 1] - m.tail;
+  const y = (e) => { if (e >= m.T[m.K - 1]) return Y[m.K - 1] - (Math.min(e, m.now) - m.T[m.K - 1]) / Math.max(1, m.now - m.T[m.K - 1]) * m.tail;
+    let k = m.T.findIndex((t) => t >= e); if (k <= 0) return Y[0]; return Y[k - 1] + (Y[k] - Y[k - 1]) * (e - m.T[k - 1]) / (m.T[k] - m.T[k - 1]); };
+  const x = (v) => L + (v / SOUP) * (W - L - R);
+  LN.geo = { m, Y, y, x, W, H, L, R, top, yLive };
+  const shape = (key) => {
+    const ks = []; for (let k = 0; k < m.K; k++) if (m.pos[k][key]) ks.push(k);
+    if (!ks.length) return "";
+    const pts = ks.map((k) => [Y[k], x(m.pos[k][key][0]), x(m.pos[k][key][1])]);
+    const k0 = ks[0];
+    if (k0 > 0) { const n = m.nodes[key], par = m.isFam(key) ? null : m.up(key); const pp = (par && m.pos[k0 - 1][par]) || m.pos[k0][key]; const mid = x((pp[0] + pp[1]) / 2);
+      pts.unshift([y(Math.max(n.born || 0, m.T[k0 - 1])), mid, mid]); }
+    const kl = ks[ks.length - 1];
+    if (kl < m.K - 1) { const mid = x((m.pos[kl][key][0] + m.pos[kl][key][1]) / 2); pts.push([Y[kl + 1], mid, mid]); }
+    else pts.push([yLive, pts[pts.length - 1][1], pts[pts.length - 1][2]]);
+    let d = `M${pts[0][1]} ${pts[0][0]}`;
+    for (let i = 1; i < pts.length; i++) { const c = (pts[i - 1][0] + pts[i][0]) / 2; d += `C${pts[i - 1][1]} ${c} ${pts[i][1]} ${c} ${pts[i][1]} ${pts[i][0]}`; }
+    d += `L${pts[pts.length - 1][2]} ${pts[pts.length - 1][0]}`;
+    for (let i = pts.length - 1; i > 0; i--) { const c = (pts[i - 1][0] + pts[i][0]) / 2; d += `C${pts[i][2]} ${c} ${pts[i - 1][2]} ${c} ${pts[i - 1][2]} ${pts[i - 1][0]}`; }
+    return d + "Z";
+  };
+  let g = `<rect x="${L}" y="${yLive}" width="${W - L - R}" height="${H - bot - yLive}" fill="#2a3642"/>`;
+  const drawNode = (k) => {
+    const on = LN.sel === k;
+    g += `<path data-k="${esc(k)}" d="${shape(k)}" fill="${lineageColour(m, k)}" stroke="${on ? "#fff" : "rgba(0,0,0,.35)"}" stroke-width="${on ? 1.6 : 0.6}"/>`;
+    for (const c of m.kids[k] || []) drawNode(c);
+  };
+  for (const f of m.fams) drawNode(f);
+  for (const e of timeline) if (e.kind !== "start" && e.epoch >= m.T[0] && e.epoch <= m.now) {
+    const yy = y(e.epoch);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#e9a55c" stroke-dasharray="3 4" opacity=".85" pointer-events="none"/><text class="ev" x="${W - R - 4}" y="${yy - 5}" text-anchor="end">${esc(e.title)}</text>`;
+  }
+  let lastY = Infinity;
+  for (let k = 0; k < m.K; k++) if (lastY - Y[k] > 70 && Y[k] < H - bot - 20) { g += `<text x="${L + 4}" y="${Y[k] - 4}">${fmt(m.T[k])}</text>`; lastY = Y[k]; }
+  g += `<text x="${L + 4}" y="${H - 10}">epoch ${fmt(m.T[0])}</text><text x="${W - R - 4}" y="${H - 10}" text-anchor="end">now, epoch ${fmt(m.now)}</text>`;
+  const placed = [];
+  for (const k of Object.keys(m.peak).sort((a, b) => (a[0] === "F" ? 0 : 1) - (b[0] === "F" ? 0 : 1))) {
+    if (!m.nodes[k] || !m.show(k) || (!m.isFam(k) && m.peak[k] < 9000)) continue;
+    let best = null; for (let i = 0; i < m.K; i++) { const p = m.pos[i][k]; if (p && (!best || p[1] - p[0] > best.w)) best = { w: p[1] - p[0], i, p }; }
+    if (!best || x(best.p[1]) - x(best.p[0]) < 58) continue;
+    const lx = x((best.p[0] + best.p[1]) / 2), ly = Y[best.i] + (m.isFam(k) ? 16 : 4), lw = m.label[k].length * 7;
+    if (placed.some(([px, py, pw]) => Math.abs(py - ly) < 15 && Math.abs(px - lx) < (pw + lw) / 2 + 6)) continue;
+    placed.push([lx, ly, lw]);
+    g += `<text class="${m.isFam(k) ? "fam" : "lab"}" x="${lx}" y="${ly}" text-anchor="middle">${esc(m.label[k])}</text>`;
+  }
+  g += `<line id="ln-cur" x1="${L}" x2="${W - R}" stroke="#fff" stroke-opacity=".5" visibility="hidden" pointer-events="none"/>`;
+  svg.innerHTML = g;
+  lineageCard();
+}
+function lineageAt(px, py) {
+  const G = LN.geo; if (!G) return null;
+  const { m, Y } = G;
+  if (py < G.yLive || py > Y[0]) return null;
+  let k = 0; for (let i = 0; i < m.K; i++) if (Math.abs(Y[i] - py) < Math.abs(Y[k] - py)) k = i;
+  const v = ((px - G.L) / (G.W - G.L - G.R)) * SOUP;
+  let hit = null; for (const key in m.pos[k]) { const p = m.pos[k][key]; if (m.show(key) && v >= p[0] && v < p[1] && (!hit || m.dep(key) > m.dep(hit))) hit = key; }
+  return { k, hit };
+}
+function lineageCard() {
+  const G = LN.geo; if (!G) return;
+  const m = G.m;
+  if (!LN.sel || !m.pos.some((p) => p[LN.sel])) LN.sel = m.fams.slice().sort((a, b) => m.size(m.K - 1, b) - m.size(m.K - 1, a))[0];
+  const k = LN.sel, n = m.nodes[k], now = m.size(m.K - 1, k);
+  const pk = m.R.reduce((b, r, i) => ((r.s[k] || 0) > (m.R[b].s[k] || 0) ? i : b), 0);
+  const st = [...m.R].reverse().find((r) => r.t?.[k])?.t[k];
+  const sname = st ? (specimens.specimens || []).find((s) => s.strain === st[0])?.name || `strain ${st[0]}` : null;
+  const par = m.isFam(k) ? null : m.up(k);
+  $("ln-card").innerHTML = `<div class="sw" style="background:${lineageColour(m, k)}"></div><h3>${esc(m.isFam(k) ? `Family ${n.fam}` : `Branch ${m.label[k]}`)}</h3>
+    <p>${m.isFam(k) ? `Everything copied, generation after generation, from the program that sat in cell ${fmt(n.fam)}.`
+      : `A line inside family ${fmt(n.fam)}${par && !m.isFam(par) ? `, branching off ${esc(m.label[par])}` : ""}: everything descended from one copy made at epoch ${fmt(n.born)}, ${fmt(n.gen)} generations after the original.`}</p>
+    <dl><dt>Peak</dt><dd>${pct(m.peak[k] / SOUP)} at epoch ${fmt(m.T[pk])}</dd><dt>Now</dt><dd>${now ? pct(now / SOUP) : "gone"}</dd>
+    ${sname ? `<dt>Most common strain</dt><dd>${esc(sname)} (${Math.round(st[1] * 100)}%)</dd>` : ""}</dl>`;
+}
+$("ln-svg").addEventListener("pointermove", (ev) => {
+  const r = $("ln-svg").getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top, a = lineageAt(px, py), read = $("ln-read");
+  if (!a) { read.hidden = true; return; }
+  const { m } = LN.geo;
+  let txt = `<b>epoch ${fmt(m.T[a.k])}</b>`;
+  if (a.hit) { txt += `<br>${esc(m.label[a.hit])}: ${pct(m.size(a.k, a.hit) / SOUP)} of the soup`; if (!m.isFam(a.hit)) txt += `<br>split off at epoch ${fmt(m.nodes[a.hit].born)}`; }
+  else txt += "<br>small families and originals";
+  read.innerHTML = txt; read.hidden = false; read.style.top = Math.min(py + 14, LN.geo.H - 70) + "px";
+  const c = $("ln-cur"); if (c) { c.setAttribute("y1", py); c.setAttribute("y2", py); c.setAttribute("visibility", "visible"); }
+});
+$("ln-svg").addEventListener("pointerleave", () => { $("ln-read").hidden = true; $("ln-cur")?.setAttribute("visibility", "hidden"); });
+$("ln-svg").addEventListener("click", (ev) => { const r = $("ln-svg").getBoundingClientRect(), a = lineageAt(ev.clientX - r.left, ev.clientY - r.top); if (a?.hit) { LN.sel = a.hit; drawLineage(true); } });
+// The switch: the timeline slides out to the left, the lineage in from the right.
+function fitStory() { const pane = $(LN.open ? "pane-ln" : "pane-tl"); $("slider").style.height = pane.offsetHeight + "px"; }
+async function showLineage(open) {
+  LN.open = open;
+  $("track").classList.toggle("ln", open);
+  $("pane-ln").inert = !open; $("pane-tl").inert = open;
+  if (open && !LN.data) await loadLineage();
+  if (open) drawLineage(true);
+  fitStory();
+  try { history.replaceState(null, "", open ? "#lineage" : location.pathname + location.search); } catch {}
+}
+$("to-lineage").onclick = () => showLineage(true);
+$("to-timeline").onclick = () => showLineage(false);
+new ResizeObserver(fitStory).observe($("pane-tl"));
+new ResizeObserver(fitStory).observe($("pane-ln"));
+new ResizeObserver(() => drawLineage()).observe($("ln-fig"));
+if (location.hash === "#lineage") showLineage(true);
+
 // ---------------- go ----------------
 function counts() {
   const shownEntries = visibleEntries().filter((e) => e.kind !== "start");
@@ -518,11 +689,12 @@ function counts() {
 counts();
 drawTimeline();
 startPlayer();
-if (world) { drawCharts(); setInterval(() => { drawCharts(); drawTimeline(); counts(); }, 5000); }
+if (world) { drawCharts(); setInterval(() => { drawCharts(); drawTimeline(); counts(); drawLineage(); }, 5000); }
 // New entries and fresh records are published while the page is open: pick them up now and then.
 const refill = (arr, fresh) => { if (fresh.length) arr.splice(0, arr.length, ...fresh); };
 setInterval(async () => {
   const [t, e, v, sp] = await Promise.all([getJSON("data/timeline.json", []), getJSON("data/eras.json", []), getLines("data/vitals.jsonl"), getJSON("data/specimens.json", null)]);
   refill(timeline, t); refill(eras, e); refill(vitals, v);
   if (sp) { specimens.specimens = sp.specimens || []; specKey = ""; }
+  if (LN.data) { await loadLineage(); drawLineage(); }
 }, 300000);

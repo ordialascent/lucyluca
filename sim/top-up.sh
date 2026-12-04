@@ -5,7 +5,7 @@
 #
 # Continues the world from the frontier on the `state` branch to `ahead-hours` past now, in slices.
 # After each slice it publishes: the state (frontier, checkpoints, stream) to `state` as a single
-# commit, the record (data/vitals.jsonl, flags.jsonl, strains.jsonl) to main, which deploys the site.
+# commit, the record (data/vitals.jsonl, flags.jsonl, strains.jsonl, lineage.json) to main, which deploys the site.
 # Only the missing part is computed, so a machine that computed a lot last time has less to do.
 # Run it from a clean checkout of main; it works in a temporary directory and leaves yours alone.
 set -euo pipefail
@@ -34,7 +34,7 @@ while :; do
   git push -q -f origin "$commit:refs/heads/state"
 
   # The record: appended to main. Pushing it deploys the site.
-  git add data/vitals.jsonl data/flags.jsonl data/strains.jsonl data/world.json
+  git add data/vitals.jsonl data/flags.jsonl data/strains.jsonl data/lineage.json data/world.json
   if ! git diff --cached --quiet; then
     git commit -q -m "Record to epoch $frontier"
     for i in 1 2 3 4; do

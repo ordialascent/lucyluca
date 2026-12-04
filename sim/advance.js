@@ -10,6 +10,7 @@
 //   state/frontier.bin.gz            where computing stands
 //   data/vitals.jsonl                vital signs every `world.measureEvery` epochs
 //   data/flags.jsonl                 sudden changes, for a person to look at
+//   data/lineage.json                families and their branches, hour by hour (sim/lineage.js)
 // Where a computation stops never changes the world: chunks always start at fixed epochs and the
 // engine is deterministic, so any sequence of runs gives the same history (a test checks this).
 import fs from "node:fs";
@@ -23,6 +24,8 @@ import { strainCensus } from "../engine/strains.js";
 import { cellCodes, ChunkWriter } from "../engine/stream.js";
 import { epochAt, chunkOf } from "../engine/clock.js";
 import { detect, HISTORY } from "./detect.js";
+import { updateLineage } from "./lineage.js";
+import { truncate as truncateLineage } from "../engine/lineage.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
@@ -111,6 +114,8 @@ if (pending) {
     const keep = lines(p).filter((l) => l.epoch <= F);
     fs.writeFileSync(p, keep.map((l) => JSON.stringify(l) + "\n").join(""));
   }
+  const linPath = path.join(dataDir, "lineage.json");
+  if (fs.existsSync(linPath)) { const lin = JSON.parse(fs.readFileSync(linPath, "utf8")); truncateLineage(lin, F); fs.writeFileSync(linPath, JSON.stringify(lin) + "\n"); }
 }
 
 // ---------- measurements ----------
@@ -193,6 +198,8 @@ for (const e of cks) if (e < keepFrom && e !== lastBefore) fs.rmSync(path.join(d
 
 const chunks = fs.readdirSync(dirs.stream).map((f) => parseInt(f, 10)).filter(Number.isFinite).sort((a, b) => a - b);
 fs.writeFileSync(path.join(dirs.stream, "index.json"), JSON.stringify({ chunk: C, first: chunks[0] ?? 0, end: soup.epoch }) + "\n");
+// The lineage record follows the new hourly checkpoints (watching only).
+updateLineage(stateDir, dataDir);
 const status = { frontier: soup.epoch, target, complete, live, seconds: Math.round((Date.now() - t0) / 1000) };
 fs.writeFileSync(path.join(stateDir, "status.json"), JSON.stringify(status) + "\n");
 console.log(JSON.stringify(status));
