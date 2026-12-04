@@ -233,7 +233,7 @@ function drawTimeline() {
     const gap = next ? `<span class="gap"${r.kind === "now" ? ' id="gap-now"' : ""}>${fmt(r.epoch - next.epoch)}</span>` : "";
     if (r.kind === "now") {
       return `<li class="row now" style="${style}"><span class="rail"><i class="dot live"></i>${gap}</span>
-        <div class="now-card"><span class="kind">Now</span><span class="now-epoch">epoch ${fmt(r.epoch)}</span><span class="check" id="check-tl" hidden><i></i><span class="check-text"></span></span></div></li>`;
+        <div class="now-card"><span class="kind">Now</span><span class="now-epoch">epoch ${fmt(r.epoch)}</span><span class="check" id="check-tl" hidden><span class="check-text"></span></span></div></li>`;
     }
     const isBranch = r.kind === "branch";
     const thumb = r.image ? `<img src="data/${esc(r.image)}" alt="" loading="lazy" width="240" height="135">` : "";

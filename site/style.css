@@ -30,11 +30,9 @@ a { color: var(--amber); }
 h1 { font: 700 clamp(36px, 6vw, 64px)/1 var(--display); letter-spacing: -.015em; margin: 0; }
 h2 { font: 500 22px/1.2 var(--display); margin: 0 0 14px; }
 /* The daily lab check: a countdown above the title and on the timeline's "now" row. */
-.check { --y: #ffd76a; display: inline-flex; align-items: center; gap: 7px; margin: 0 0 12px; padding: 5px 9px; border-radius: 4px; font: 500 11.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; font-variant-numeric: tabular-nums; color: var(--y); background: color-mix(in srgb, var(--y) 9%, transparent); border: 1px solid color-mix(in srgb, var(--y) 35%, transparent); }
+.check { display: block; margin: 0 0 12px; font: 500 11.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; font-variant-numeric: tabular-nums; color: #ffd76a; }
 .check[hidden] { display: none; }
-.check i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.check[data-state="busy"] i { animation: pulse 1.6s ease-in-out infinite; box-shadow: 0 0 8px currentColor; }
-.now-card .check { margin: 0; padding: 3px 7px; font-size: 10.5px; letter-spacing: .08em; }
+.now-card .check { display: inline; margin: 0; font-size: 11px; letter-spacing: .08em; }
 .lede { color: var(--muted); max-width: 64ch; margin: 12px 0 0; }
 .small { color: var(--muted); font-size: 13.5px; max-width: 64ch; margin: 12px 0 0; }
 
