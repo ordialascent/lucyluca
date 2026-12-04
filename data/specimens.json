@@ -2,12 +2,76 @@
   "specimens": [
     {
       "strain": "75aa02cc",
-      "code": "ac9d8966c1d148e1d2094dd7dfbc8917ed6d04d9b15b3c2c887d6366c3767a4e34936c555d317de72c3c14228407f55be4f572f536589caba63f7e351b93aa1d",
-      "name": "The Mirror",
+      "code": "37da7e279a8d2786b7680247b85b4cee6857ee4b70bd9d29fce7079e593c2c187d84870581e54f52c4313ab05d7ded2c3c4dea1dc158a322492a025becc2329a",
+      "name": "Mira",
       "line": "copies itself back to front",
-      "pin": true,
+      "text": "The most common program in the soup, from the leading family. When Mira runs first, a short loop walks one head backwards and the other forwards, copying a byte at each step. Its neighbour ends up as Mira’s exact mirror image, all 64 bytes.\n\nMira never stops on its own: it runs until the encounter’s limit of 8,192 steps. How a mirror image keeps the family going is still an open question.",
       "since": 36000,
-      "text": "The most common program in the soup today, from the leading family. When it runs first in an encounter, a short loop walks one head backwards and the other forwards, copying a byte at each step. Its neighbour ends up as a perfect mirror image of it, all 64 bytes.\n\nHow a mirror image keeps the family going is not clear yet. Run it to watch the loop at work."
+      "pin": true
+    },
+    {
+      "strain": "a0e1324c",
+      "code": "5900b50000413f9db05b5e4aade5d95f65a90f186a75ff820b2c3c7d5eefde5d587d3c2c207e1dcd551f9785c8ab0941c9cd4e5b056a1e6f9d00417000000000",
+      "name": "Tamsin",
+      "line": "leaves its own kind alone",
+      "text": "The second-largest strain, and nothing like Mira. Its loop copies in the other order and gives up after about a hundred steps. A random neighbour keeps most of its bytes, with a handful of Tamsin’s mixed in.\n\nWhen two Tamsins meet, neither changes at all. How it holds on to so much of the soup is a puzzle worth following.",
+      "since": 76800
+    },
+    {
+      "strain": "d1a213b5",
+      "code": "9a9af7a84dd10d97ea5f395b7cb5a0588b8b363c2c537da8a18a05dd619e545dd4a57d172c3c0d5be7795e1ffb607707e7eabe50e38a4b3aba6b1727921d5be6",
+      "name": "Ottilie",
+      "line": "Mira’s loop, moved up front",
+      "text": "A close cousin of Mira: the same mirror-copying loop, sitting earlier in the code, with a spare bracket near the end. It makes the same perfect mirror image of itself.",
+      "since": 76800
+    },
+    {
+      "strain": "60e79bb1",
+      "code": "e65b1d9227176bba3a4b8ae350beeae7077760fb1f5e79e75b0d3c2c177da5d45d549e61dd058aa1a87d532c3c368b8b58a0b57c5b395fea970dd14da8f79a9a",
+      "name": "Bram",
+      "line": "Mira’s loop inside an extra bracket",
+      "text": "Another mirror copier, with Mira’s loop wrapped in an extra opening bracket. The copy it makes is just as exact.",
+      "since": 76800
+    },
+    {
+      "strain": "1ca289c6",
+      "code": "50396a7fd3a9d25bbecf5e0b223c2ca17d69e2c29a684bc75dc0bc8c707d212c3ccea2ae58bcfc266f10eed80a60a7725bcdb81e43aa842e8d877232a40f434a",
+      "name": "Selka",
+      "line": "a mirror copier with a stray copy",
+      "text": "Mira’s loop plus one extra copy instruction near the end of the code. In tests it still makes a perfect mirror image of itself, and the extra instruction gets passed on with every copy.",
+      "since": 79200
+    },
+    {
+      "strain": "76c4c678",
+      "code": "4a430fa43272878d2e8409431eb8cd5bb9a7600a6dee106f26fcbc58aea2ce3c2c217d7037bcc05dc74b689a17e2697d882c3c220b5ecfeb5bd2a9d37f6a3950",
+      "name": "Wren",
+      "line": "a stray copy at the very start",
+      "text": "A mirror copier with an extra copy instruction near the start. Like Selka’s, it rides along: in tests the copy comes out a perfect mirror image all the same.",
+      "since": 79200
+    },
+    {
+      "strain": "eeeda6ba",
+      "code": "8b2aed222f895028fd377f7607e61e45e73dae1ba9a3b043667082aa5b5679a1315f3c2c2e7d015d74891f101457a15ffefe7ddb2c3c955b26daa985263d3d3d",
+      "name": "Echo",
+      "line": "Mira with one extra step in the loop",
+      "text": "Almost exactly Mira, but its loop copies a byte and then copies it straight back. That extra step changes nothing in the result, so Echo makes the same mirror image, just more slowly.",
+      "since": 156000
+    },
+    {
+      "strain": "0c01c3aa",
+      "code": "4ef5244dbb5b3c2c547dce5545726f2646f4d7f85df57d592c3cbac6d890955b17aa966844dd58cc7f3c9f01d956413ae976d799a630490c3756103210a9633e",
+      "name": "Juno",
+      "line": "a newcomer that climbed fast",
+      "text": "A mirror copier that went from unseen to one of the five largest strains quickly, by epoch 168,000. It ends with two head moves, one each way, that cancel out.",
+      "since": 168000
+    },
+    {
+      "strain": "b3ad765a",
+      "code": "3e63a910321056370c4930a699d776fa3a4156d9019f3c7fa158dd446896aa175b9590d8c6ba3c2c597df55df8d7f446266f724555ce7d542c3c5bbb4d24f54e",
+      "name": "Kit",
+      "line": "starts with a step to the right",
+      "text": "A mirror copier whose code begins by moving a head one step right, and later one step back. One of the youngest strains to break into the five largest.",
+      "since": 175200
     }
   ]
 }
