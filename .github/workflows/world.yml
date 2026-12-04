@@ -1,9 +1,11 @@
 name: Run the world
 
-# Computes the world ahead of the live view, four times a day, and publishes it.
-# Each run continues from the frontier to 36 hours past the current moment (or further, when asked),
-# saves the stream and checkpoints to the `state` branch, appends the record in data/ to main,
-# and deploys the site. A run that hits its time budget before reaching its target starts the next.
+# Keeps the world computed ahead of the live view, without pause.
+# Runs form one unbroken chain: each run computes for a short slice (40 minutes by default),
+# publishes what it computed (the stream and checkpoints to the `state` branch, the record in
+# data/ to main, the site), then starts the next run. When the frontier is already well ahead
+# (more than ahead_hours - 6 hours past now), a run just waits up to an hour and hands on.
+# The schedule is only a backstop in case the chain breaks. Cancelling a run stops the chain.
 on:
   schedule:
     - cron: "16 */6 * * *"
@@ -13,14 +15,17 @@ on:
   workflow_dispatch:
     inputs:
       ahead_hours:
-        description: "Compute this many hours past now (default 36)"
+        description: "Keep the world computed this many hours past now (default 36)"
         default: "36"
       until_epoch:
         description: "Optional: compute at least up to this epoch (a look ahead)"
         default: ""
       minutes:
-        description: "Time budget, in minutes (at most 320)"
-        default: "320"
+        description: "Time budget of one run, in minutes (default 40, at most 320)"
+        default: "40"
+      wait_minutes:
+        description: "Optional: wait this long before computing (used after a failed run)"
+        default: ""
 
 concurrency:
   group: run-the-world
@@ -38,6 +43,7 @@ jobs:
     timeout-minutes: 345
     outputs:
       complete: ${{ steps.result.outputs.complete }}
+      computed: ${{ steps.need.outputs.compute }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,16 +66,43 @@ jobs:
           fi
           du -sh state || true
 
+      - name: Wait while the world is far enough ahead
+        id: need
+        env:
+          AHEAD: ${{ inputs.ahead_hours }}
+          UNTIL: ${{ inputs.until_epoch }}
+          WAIT: ${{ inputs.wait_minutes }}
+        run: |
+          if [ -n "$WAIT" ]; then echo "Waiting $WAIT minutes first"; sleep $(( WAIT * 60 )); fi
+          # Seconds until the frontier is less than (ahead - 6) hours past now; 0 if computing is due.
+          wait=$(node -e '
+            const fs = require("fs"), w = JSON.parse(fs.readFileSync("data/world.json"));
+            const f = fs.existsSync("state/status.json") ? JSON.parse(fs.readFileSync("state/status.json")).frontier : 0;
+            const until = Number(process.env.UNTIL || 0);
+            const now = (Date.now() - Date.parse(w.launch)) / 1000 * w.rate;
+            const lead = (f - now) / w.rate - (Number(process.env.AHEAD || 36) - 6) * 3600;
+            console.log(until > f || !w.launch ? 0 : Math.max(0, Math.ceil(lead)));')
+          if [ "$wait" -gt 0 ]; then
+            nap=$(( wait < 3600 ? wait : 3600 ))
+            echo "The frontier is far enough ahead. Waiting ${nap}s, then handing on."
+            sleep "$nap"
+            echo "compute=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "compute=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Compute the world
+        if: steps.need.outputs.compute == 'true'
         env:
           AHEAD: ${{ inputs.ahead_hours }}
           UNTIL: ${{ inputs.until_epoch }}
           MINUTES: ${{ inputs.minutes }}
         run: |
-          minutes=${MINUTES:-320}; if [ "$minutes" -gt 320 ]; then minutes=320; fi
+          minutes=${MINUTES:-40}; if [ "$minutes" -gt 320 ]; then minutes=320; fi
           node sim/advance.js --ahead-hours "${AHEAD:-36}" --minutes "$minutes" ${UNTIL:+--until-epoch "$UNTIL"}
 
       - name: Save the state (state branch, single commit, no history)
+        if: steps.need.outputs.compute == 'true'
         run: |
           git config user.name "lucyluca"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -80,6 +113,7 @@ jobs:
           git push -f origin "$commit:refs/heads/state"
 
       - name: Append the record to main
+        if: steps.need.outputs.compute == 'true'
         run: |
           git add data
           git commit -m "Record to epoch $(node -p 'require("./state/status.json").frontier')" || echo "Nothing to commit"
@@ -87,18 +121,33 @@ jobs:
           git push origin HEAD:main
 
       - id: result
+        if: steps.need.outputs.compute == 'true'
         run: echo "complete=$(node -p 'require("./state/status.json").complete')" >> "$GITHUB_OUTPUT"
 
   site:
     needs: compute
+    if: needs.compute.outputs.computed == 'true'
     uses: ./.github/workflows/site.yml
 
+  # Hand on to the next run, always, unless a run was cancelled by hand.
+  # After a failure, the next run waits 30 minutes first, so a lasting fault doesn't spin.
   next:
     needs: [compute, site]
-    if: needs.compute.outputs.complete == 'false'
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - name: Continue computing
+      - name: Start the next run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run world.yml --repo "$GITHUB_REPOSITORY" --ref main -f ahead_hours="${{ inputs.ahead_hours || '36' }}" -f until_epoch="${{ inputs.until_epoch }}"
+          FAILED: ${{ needs.compute.result == 'failure' || needs.site.result == 'failure' }}
+          COMPLETE: ${{ needs.compute.outputs.complete }}
+          UNTIL: ${{ inputs.until_epoch }}
+        run: |
+          # A run already waiting in line continues the chain; starting another would replace it.
+          waiting=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/world.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | select(.status == \"queued\" or .status == \"pending\" or .status == \"waiting\" or .status == \"requested\")] | length")
+          if [ "$waiting" -gt 0 ]; then echo "A run is already waiting in line."; exit 0; fi
+          until=""; if [ "$COMPLETE" != "true" ]; then until="$UNTIL"; fi
+          wait=""; if [ "$FAILED" = "true" ]; then wait=30; fi
+          gh workflow run world.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f ahead_hours="${{ inputs.ahead_hours || '36' }}" -f until_epoch="$until" -f wait_minutes="$wait"

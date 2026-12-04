@@ -127,6 +127,7 @@ async function startPlayer() {
       } catch {
         missing = true; shown = next;
         badge("wait", "Catching up soon");
+        drawSpecimens(strainsAt({}, next)); // the named and the recorded ones still show
         await new Promise((res) => setTimeout(res, 20000));
       }
     }
