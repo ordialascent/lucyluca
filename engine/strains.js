@@ -50,3 +50,10 @@ export function strainCensus(soup, { min = 8, top = 0 } = {}) {
   return out;
 }
 const strainId = (k) => (+k.split(":")[0]).toString(16).padStart(8, "0");
+
+// The strain id of the program at byte offset `o`, as in strainCensus, or null if it has too few
+// instructions to belong to a strain.
+export function strainOf(data, o) {
+  const k = key(data, o, true);
+  return k ? strainId(k) : null;
+}

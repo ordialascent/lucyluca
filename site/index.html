@@ -58,9 +58,25 @@
     <div class="specimens" id="specimens" tabindex="0" aria-label="Strain specimens, scroll sideways for more"></div>
   </section>
 
-  <section aria-labelledby="h-timeline">
-    <h2 id="h-timeline">Timeline</h2>
-    <ol class="tl" id="timeline"></ol>
+  <section class="story" aria-label="Timeline and lineage">
+    <div class="slider" id="slider"><div class="track" id="track">
+      <div class="pane" id="pane-tl">
+        <div class="section-head"><h2 id="h-timeline">Timeline</h2><button type="button" class="swap" id="to-lineage">Lineage <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
+        <ol class="tl" id="timeline"></ol>
+      </div>
+      <div class="pane" id="pane-ln" inert>
+        <div class="section-head"><h2 id="h-lineage">Lineage</h2><button type="button" class="swap" id="to-timeline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg> Timeline</button></div>
+        <details class="what">
+          <summary>What this is</summary>
+          <p>Every program in the soup belongs to a family: everything copied, generation after generation, from one of the original random programs. Time grows upward, and the river grows taller as the world plays on.</p>
+          <p>Each family is a river as wide as its share of the soup, in the colour the soup gives it. When one line inside a family takes off, it sprouts from the middle of its parent as a branch, in a lighter shade, and widens or withers from there. Grey is all the small families and the original programs. Tap any band to see when it split off, how big it got, and which strain is most common in it. Quiet stretches are squeezed so the eventful ones get the room.</p>
+        </details>
+        <div class="ln-wrap">
+          <div class="ln-fig" id="ln-fig"><svg id="ln-svg" role="img" aria-label="Families and their branches over time"></svg><div class="ln-read" id="ln-read" hidden></div></div>
+          <aside class="ln-card" id="ln-card" aria-live="polite"></aside>
+        </div>
+      </div>
+    </div></div>
   </section>
 
   <footer class="foot">
