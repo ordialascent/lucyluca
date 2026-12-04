@@ -119,14 +119,17 @@ export function interactPair(data, a, b, maxSteps, copyThreshold, tape, before) 
     + (copiedFrom(tape, PROG, before, 0, copyThreshold) ? 2 : 0);
 }
 
+// A copy may also be written back to front (a mirror image): it counts the same way.
 function copiedFrom(tape, off, before, otherOff, threshold) {
-  let changed = 0, sameOther = 0, sameSelf = 0;
+  let changed = 0, sameOther = 0, sameMirror = 0, sameSelf = 0;
   for (let i = 0; i < PROG; i++) {
     const v = tape[off + i];
     if (v !== before[off + i]) changed++; else sameSelf++;
     if (v === before[otherOff + i]) sameOther++;
+    if (v === before[otherOff + PROG - 1 - i]) sameMirror++;
   }
-  return changed > 0 && sameOther >= threshold && sameOther > sameSelf;
+  const best = Math.max(sameOther, sameMirror);
+  return changed > 0 && best >= threshold && best > sameSelf;
 }
 
 // ---------- family tree ----------
