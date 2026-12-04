@@ -6,7 +6,7 @@ name: Run the world
 # and deploys the site. A run that hits its time budget before reaching its target starts the next.
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "16 */6 * * *"
   push:
     branches: [main]
     paths: [".github/workflows/world.yml", "data/world.json"]
