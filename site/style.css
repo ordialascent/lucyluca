@@ -71,7 +71,9 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 @media (max-width: 760px) { .vitals-row { --n: 2; } }
 @media (max-width: 480px) { .vitals-row { grid-auto-columns: 86%; } }
 figure { margin: 0; min-width: 0; }
-figcaption { font: 400 12px var(--mono); color: var(--muted); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 400 12px var(--mono); color: var(--muted); margin-bottom: 6px; white-space: nowrap; }
+figcaption > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+figcaption .val { flex: none; color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
 figcaption .unit { opacity: .7; }
 .chart { height: 150px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .chart svg { display: block; width: 100%; height: 100%; }
