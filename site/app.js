@@ -233,7 +233,7 @@ function drawTimeline() {
     const gap = next ? `<span class="gap"${r.kind === "now" ? ' id="gap-now"' : ""}>${fmt(r.epoch - next.epoch)}</span>` : "";
     if (r.kind === "now") {
       return `<li class="row now" style="${style}"><span class="rail"><i class="dot live"></i>${gap}</span>
-        <div class="now-card"><span class="kind">Now</span><span class="now-epoch">epoch ${fmt(r.epoch)}</span></div></li>`;
+        <div class="now-card"><span class="kind">Now</span><span class="now-epoch">epoch ${fmt(r.epoch)}</span><span class="check" id="check-tl" hidden><i></i><span class="check-text"></span></span></div></li>`;
     }
     const isBranch = r.kind === "branch";
     const thumb = r.image ? `<img src="data/${esc(r.image)}" alt="" loading="lazy" width="240" height="135">` : "";
@@ -255,6 +255,7 @@ function drawTimeline() {
   });
   $("timeline").innerHTML = html.join("") + bands.join("");
   fitForks();
+  showCheck();
 }
 // A fork spans the whole gap from the branch's dot up to the dot above it, so it has room to curve.
 function fitForks() {
@@ -461,6 +462,46 @@ function openEra(era) {
   const span = era.to == null ? `From epoch ${fmt(era.from)} to now` : `Epochs ${fmt(era.from)} to ${fmt(era.to)}`;
   const drawn = [era.drawn && `Drawn ${era.drawn}`, era.revised && `redrawn ${era.revised}`].filter(Boolean).join(", ");
   openSheet({ kind: "Era", title: era.name, whenText: span, body: era.text, stats: drawn ? [["History", drawn]] : [], more: era.more });
+}
+
+// ---------------- the daily lab check ----------------
+// data/check.json: { at: "16:00", zone: "Europe/Berlin", last: ISO time the last check's results were published }.
+// Before today's check time, or once its results are out: a countdown to the next one. In between: in progress.
+let check = await getJSON("data/check.json", null);
+function zoneOffset(t, zone) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })
+    .formatToParts(new Date(t)).map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
+}
+// The moment a wall-clock time falls on in a time zone (day may overflow; Date.UTC rolls it over).
+function zoned(y, m, d, hh, mm, zone) {
+  let t = Date.UTC(y, m, d, hh, mm);
+  for (let i = 0; i < 2; i++) t = Date.UTC(y, m, d, hh, mm) - zoneOffset(t, zone);
+  return t;
+}
+function checkTimes(now) {
+  const zone = check.zone || "Europe/Berlin", [hh, mm] = String(check.at || "16:00").split(":").map(Number);
+  const local = new Date(now + zoneOffset(now, zone));
+  const [y, m, d] = [local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()];
+  const today = zoned(y, m, d, hh, mm, zone);
+  return today > now ? { due: zoned(y, m, d - 1, hh, mm, zone), next: today } : { due: today, next: zoned(y, m, d + 1, hh, mm, zone) };
+}
+function showCheck() {
+  if (!check) return;
+  const now = Date.now(), { due, next } = checkTimes(now);
+  const busy = !(check.last && Date.parse(check.last) >= due);
+  const text = busy ? "Lab check in progress" : `Next lab check in ${hms(next - now)}`;
+  for (const el of document.querySelectorAll(".check")) {
+    el.hidden = false; el.dataset.state = busy ? "busy" : "wait";
+    const t = el.querySelector(".check-text"); if (t.textContent !== text) t.textContent = text;
+    el.title = busy ? "Today's check is under way; its results haven't reached the site yet." : `Daily at ${check.at || "16:00"} Berlin time`;
+  }
+}
+if (check) {
+  const tick = () => { showCheck(); setTimeout(tick, 1000 - (Date.now() % 1000) + 5); };
+  tick();
+  // While a check is under way, look for its results every minute.
+  setInterval(async () => { if (document.querySelector(".check[data-state=busy]")) check = (await getJSON("data/check.json", null)) || check; }, 60000);
 }
 
 // ---------------- go ----------------
