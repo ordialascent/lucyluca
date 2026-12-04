@@ -5,7 +5,7 @@
       "code": "37da7e279a8d2786b7680247b85b4cee6857ee4b70bd9d29fce7079e593c2c187d84870581e54f52c4313ab05d7ded2c3c4dea1dc158a322492a025becc2329a",
       "name": "Mira",
       "line": "copies itself back to front",
-      "text": "The most common program in the soup, from the leading family. When Mira runs first, a short loop walks one head backwards and the other forwards, copying a byte at each step. Its neighbour ends up as Mira’s exact mirror image, all 64 bytes.\n\nThe trick: read backwards, Mira’s instructions spell the same thing. So the mirror image is a working copier too, and when it copies, back to front again, out comes Mira, byte for byte. Two shapes, one program, taking turns.\n\nMira never stops on its own: it runs until the encounter’s limit of 8,192 steps.",
+      "text": "The most common program in the soup, found in more than one family. When Mira runs first, a short loop walks one head backwards and the other forwards, copying a byte at each step. Its neighbour ends up as Mira’s exact mirror image, all 64 bytes.\n\nThe trick: read backwards, Mira’s instructions spell the same thing. So the mirror image is a working copier too, and when it copies, back to front again, out comes Mira, byte for byte. Two shapes, one program, taking turns.\n\nMira never stops on its own: it runs until the encounter’s limit of 8,192 steps.",
       "since": 36000,
       "pin": true
     },
