@@ -4,124 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LucyLuca</title>
-<meta name="description" content="A soup of random programs, running live with no goal. Watching whether life starts on its own, and what it turns into.">
+<meta name="description" content="A soup of random programs, running with no goal. Paused for now.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500&display=swap">
+<style>
+  :root { --bg: #080d13; --panel: #0d151d; --line: #1c2833; --fg: #dbe4ea; --muted: #8494a2; --amber: #e9a55c; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
+    background: var(--bg); color: var(--fg); font: 400 17px/1.6 "Inter", system-ui, sans-serif; }
+  main { max-width: 34rem; text-align: center; }
+  .badge { display: inline-block; padding: 4px 12px; border: 1px solid var(--amber); border-radius: 999px;
+    color: var(--amber); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  h1 { font: 700 clamp(2.4rem, 8vw, 3.6rem)/1.1 "Bricolage Grotesque", system-ui, sans-serif; margin: 20px 0 12px; }
+  p { color: var(--muted); margin: 0 0 12px; }
+</style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <div>
-      <p class="check" id="check-top" hidden><span class="check-text"></span></p>
-      <h1>LucyLuca</h1>
-      <p class="lede">32,400 tiny random programs share a grid. Neighbours meet, run together and can rewrite each other. Nobody tells them to do anything. We let it run, live, and watch: does something start copying itself? What does it turn into? And when it stops changing, what does it take to get it going again?</p>
-    </div>
-    <dl class="facts">
-      <div><dt>Epoch</dt><dd id="f-epoch">–</dd></div>
-      <div><dt id="f-age-label">Running for</dt><dd id="f-age">–</dd></div>
-      <div><dt>Copies</dt><dd id="f-copies">–</dd></div>
-      <div><dt>Families</dt><dd id="f-families">–</dd></div>
-      <div><dt>Events</dt><dd id="f-events">–</dd></div>
-      <div><dt>Branches</dt><dd id="f-branches">–</dd></div>
-    </dl>
-  </header>
-
-  <section class="live" aria-label="The soup, live">
-    <div class="stage">
-      <canvas id="soup" aria-label="The soup. Each pixel is one program. Grey is inert; colour marks a family of copies; white flashes are copies being made."></canvas>
-      <div class="badge" id="badge" data-mode="loading"><span class="pulse"></span><span id="badge-text">Loading</span></div>
-      <div class="readout" id="hud"></div>
-    </div>
-  </section>
-
-  <section aria-labelledby="h-vitals">
-    <div class="section-head">
-      <h2 id="h-vitals">Vital signs</h2>
-      <div class="head-tools">
-      <div class="seg" role="group" aria-label="Time range">
-        <button type="button" data-range="event" aria-pressed="true">Since last event</button>
-        <button type="button" data-range="all" aria-pressed="false">All time</button>
-      </div>
-      <div class="pager"><button type="button" id="vitals-prev" aria-label="Previous vital signs">‹</button><button type="button" id="vitals-next" aria-label="More vital signs">›</button></div>
-      </div>
-    </div>
-    <div class="vitals-row" id="charts" tabindex="0" aria-label="Vital signs, scroll sideways for more"></div>
-  </section>
-
-  <section aria-labelledby="h-specimens">
-    <div class="section-head">
-      <h2 id="h-specimens">Strain specimens</h2>
-      <div class="pager"><button type="button" id="spec-prev" aria-label="Previous strain specimens">‹</button><button type="button" id="spec-next" aria-label="More strain specimens">›</button></div>
-    </div>
-    <div class="specimens" id="specimens" tabindex="0" aria-label="Strain specimens, scroll sideways for more"></div>
-  </section>
-
-  <section class="story" aria-label="Timeline and lineage">
-    <div class="slider" id="slider"><div class="track" id="track">
-      <div class="pane" id="pane-tl">
-        <div class="section-head"><h2 id="h-timeline">Timeline</h2><button type="button" class="swap" id="to-lineage">Lineage <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
-        <ol class="tl" id="timeline"></ol>
-      </div>
-      <div class="pane" id="pane-ln" inert>
-        <div class="section-head"><h2 id="h-lineage">Lineage</h2><button type="button" class="swap" id="to-timeline"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg> Timeline</button></div>
-        <details class="what">
-          <summary>What this is</summary>
-          <p>Every program in the soup belongs to a family: everything copied, generation after generation, from one of the original random programs. Time grows upward, and the river grows taller as the world plays on.</p>
-          <p>Each family is a river as wide as its share of the soup, in the colour the soup gives it. When one line inside a family takes off, it sprouts from the middle of its parent as a branch, in a lighter shade, and widens or withers from there. Grey is all the small families and the original programs. Tap any band to see when it split off, how big it got, and which strain is most common in it. Quiet stretches are squeezed so the eventful ones get the room.</p>
-        </details>
-        <div class="ln-wrap">
-          <div class="ln-fig" id="ln-fig"><svg id="ln-svg" role="img" aria-label="Families and their branches over time"></svg><div class="ln-read" id="ln-read" hidden></div></div>
-          <aside class="ln-card" id="ln-card" aria-live="polite"></aside>
-        </div>
-      </div>
-    </div></div>
-  </section>
-
-  <footer class="foot">
-    <details>
-      <summary>How it works</summary>
-      <p>Each program is 64 bytes of code in BFF, a tiny language where code and data share one tape. Every epoch, each program pairs with a random neighbour. The two run together for up to 8,192 steps, and either can overwrite the other. A little random noise keeps arriving. There is no goal and no score.</p>
-      <p>How two programs meet: they are joined into one tape of 128 bytes, this program first and the neighbour second, with the end wrapping round to the start. Reading starts at the first byte and goes byte by byte, on into the neighbour's half, so both programs' code runs. Two heads, 1 and 2, start at the first byte. Only ten byte values are instructions; every other byte does nothing:</p>
-      <dl class="glossary ops">
-        <dt>&lt; &gt;</dt><dd>Move head 1 one byte back or forward.</dd>
-        <dt>{ }</dt><dd>Move head 2 one byte back or forward.</dd>
-        <dt>+ −</dt><dd>Add or subtract one from the byte under head 1.</dd>
-        <dt>.</dt><dd>Copy the byte under head 1 to head 2.</dd>
-        <dt>,</dt><dd>Copy the byte under head 2 to head 1.</dd>
-        <dt>[ ]</dt><dd>A loop: <code>[</code> jumps past its matching <code>]</code> if the byte under head 1 is zero, and <code>]</code> jumps back to its <code>[</code> if it isn't. If a bracket has to jump but has no partner, the run ends.</dd>
-      </dl>
-      <p>The run ends at the last byte of the tape or after 8,192 steps. Then the tape is split back into two programs. A program that copies itself does it with these few instructions, usually a loop that walks the heads along and copies byte after byte. In Strain specimens, every program can be run step by step against a neighbour, exactly as in the soup.</p>
-      <p>What the vital signs measure:</p>
-      <dl class="glossary">
-        <dt>Copies</dt><dd>The share of programs that were overwritten with most of a neighbour's code (at least 48 of their 64 bytes).</dd>
-        <dt>High-order entropy</dt><dd>How much of the soup is repeated code. It compares how varied the bytes are with how well the whole soup compresses: near zero for random noise, high when copies of a few programs fill it.</dd>
-        <dt>Distinct programs</dt><dd>How many different programs exist, byte for byte. It starts at 32,400 and falls as copies spread; a rise later means something is diversifying.</dd>
-        <dt>Steps per encounter</dt><dd>How long two programs run when they meet, on average (at most 8,192). New behaviour often shows up here first.</dd>
-        <dt>Strains</dt><dd>Groups of at least 8 programs with the same instructions, ignoring the filler bytes in between, whatever their ancestry. A program needs at least 8 instructions to count; a random one has about 2.5.</dd>
-        <dt>Families</dt><dd>Groups of at least 8 living programs that descend from the same original program, through copies.</dd>
-        <dt>Largest family</dt><dd>The share of the soup held by the biggest family.</dd>
-      </dl>
-      <p><b>The lab check.</b> The soup runs on its own, but once a day, at 16:00 Berlin time, the lab looks in. We go through everything that has played since the last check, replay anything that stands out, and decide what it was: an event, a milestone, or nothing much. Whatever counts goes on the timeline. If the world has gone quiet, this is also when we decide whether it needs a branch. The countdown at the top shows when the next check is due; while it shows "in progress", the check is under way and its results haven't reached the site yet.</p>
-      <p>The world plays at two epochs per second for everyone at once. It never pauses, rewinds or restarts. When it goes quiet for good, it branches into a parallel universe with one thing changed. The recipe comes from <a href="https://arxiv.org/abs/2406.19108">Agüera y Arcas et al., 2024</a>.</p>
-    </details>
-    <p class="links"><a href="https://github.com/ordialascent/lucyluca">Details and data</a></p>
-  </footer>
-</div>
-
-<dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
-  <div class="sheet-in">
-    <button class="close" type="button" id="sheet-close" aria-label="Close">×</button>
-    <p class="eyebrow" id="sheet-kind"></p>
-    <h3 id="sheet-title"></h3>
-    <p class="when" id="sheet-when"></p>
-    <div class="sheet-media" id="sheet-media"></div>
-    <div class="prose" id="sheet-body"></div>
-    <dl class="stats" id="sheet-stats"></dl>
-    <p class="more" id="sheet-more"></p>
-  </div>
-</dialog>
-<script type="module" src="app.js"></script>
+<main>
+  <span class="badge">Paused</span>
+  <h1>LucyLuca</h1>
+  <p>32,400 tiny random programs share a grid, with no goal, and we watch whether something starts copying itself.</p>
+  <p>The lab is under maintenance and the live view is paused for now. Check back later.</p>
+</main>
 </body>
 </html>
