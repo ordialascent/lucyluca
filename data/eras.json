@@ -9,18 +9,19 @@
   },
   {
     "id": "era-2",
-    "name": "Copiers spread",
+    "name": "Families compete",
     "from": 25600,
-    "to": 63744,
+    "to": 126720,
     "drawn": "2026-12-04",
-    "text": "Programs that copy themselves appear and spread from a few spots until every program in the soup has been overwritten by a copy."
+    "revised": "2026-12-05",
+    "text": "Copiers take the whole soup within minutes, and their families fight over it. Hundreds of families shrink to nine, then to two."
   },
   {
     "id": "era-3",
-    "name": "Families compete",
-    "from": 63744,
+    "name": "One family",
+    "from": 126720,
     "to": null,
-    "drawn": "2026-12-04",
-    "text": "Only copiers are left, and they copy over each other. Hundreds of families shrink to a handful. This era stays open until something changes the picture."
+    "drawn": "2026-12-05",
+    "text": "Every program descends from the one original in cell 6502. The competition goes on inside the family, between its branches. This era stays open until something changes the picture."
   }
 ]

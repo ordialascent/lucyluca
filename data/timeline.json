@@ -17,41 +17,40 @@
     "id": "copiers-appear",
     "kind": "milestone",
     "epoch": 25856,
-    "title": "The first copiers",
+    "title": "Copiers take over",
     "image": "moments/copiers-appear.png",
-    "replay": "moments/copiers-appear.bin.gz",
-    "text": "After three and a half hours of noise, something new: programs that write a copy of themselves into their neighbour. Within 256 epochs, the share of programs made by copying jumped from 1% to 11%.\n\nThere was a false start a little earlier, at epoch 24,320: a burst of identical programs that faded again within a thousand epochs. This time it held.\n\nEach coloured patch is a family: everything copied, generation after generation, from one original program. Nothing in the rules rewards copying. These programs spread simply because they copy.",
+    "text": "After three and a half hours of noise, programs appear that write a copy of themselves over their neighbour. Some copy forwards, many back to front, as a mirror image.\n\nIt happens fast. In 512 epochs the share of programs that came from a copy goes from about a quarter to all of them. By epoch 25,856 not one of the original random programs is left.\n\nEach colour is a family: everything copied, generation after generation, from one original program. Nothing in the rules rewards copying. These programs spread simply because they copy.",
     "stats": {
-      "Copies": "1.4% → 10.9%",
-      "Families": "17",
-      "Steps per encounter": "675 → 7,061"
-    }
-  },
-  {
-    "id": "all-copies",
-    "kind": "milestone",
-    "epoch": 63744,
-    "title": "No originals left",
-    "image": "moments/all-copies.png",
-    "text": "Every one of the 32,400 programs has now been overwritten by a copy at least once. The last of the original random programs is gone, almost nine hours in.\n\nFrom here on, copiers only copy over other copiers. About 250 families share the soup, and the largest holds 17% of it.",
-    "stats": {
-      "Copies": "100%",
-      "Families": "256",
-      "Largest family": "17%"
+      "Copies": "26% → 100%",
+      "Families": "109",
+      "Steps per encounter": "899 → 7,061"
     }
   },
   {
     "id": "nine-families",
     "kind": "event",
-    "epoch": 151296,
+    "epoch": 30720,
     "title": "Down to nine families",
     "image": "moments/nine-families.png",
-    "replay": "moments/nine-families.bin.gz",
-    "text": "The families are thinning out. Twelve hours ago there were about 250. Now nine are left, and the one from cell 20,264 holds 38% of the soup.\n\nFor most of the night, a handful of families took turns in the lead. Since about epoch 145,000, this one has pulled ahead. Its most common program writes a copy of itself, back to front, over its neighbour.\n\nFewer families does not mean less variety: about 15,000 different programs are alive, and mutations keep making new ones.",
+    "text": "Forty minutes after the takeover, the families are thinning out fast. About 250 families held the soup at the start. Now nine are left.\n\nThe largest, from cell 6502, holds 28% of the soup. The others are not out yet: the lead changes hands many times in the hours that follow.",
     "stats": {
       "Families": "9",
-      "Largest family": "38%",
-      "Distinct programs": "15,452"
+      "Largest family": "28%",
+      "Distinct programs": "13,690"
+    }
+  },
+  {
+    "id": "one-family",
+    "kind": "milestone",
+    "epoch": 126720,
+    "title": "One family left",
+    "image": "moments/one-family.png",
+    "replay": "moments/one-family.bin.gz",
+    "text": "The family from cell 6502 has taken the whole soup. Every one of the 32,400 programs now descends from that one original random program.\n\nIt was a long fight. At first the lead changed hands again and again between a few families. From epoch 81,664 this one stayed ahead, and from epoch 90,624 only the family from cell 8760 was left beside it. Then 8760 faded out.\n\nOne family does not mean one kind of program. About 15,600 different programs are alive inside it, and its branches keep competing. The lineage view shows them.",
+    "stats": {
+      "Families": "1",
+      "Largest family": "100%",
+      "Distinct programs": "15,600"
     }
   }
 ]
