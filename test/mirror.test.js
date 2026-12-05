@@ -17,3 +17,21 @@ test("a copy written back to front counts as a copy", () => {
   assert.ok(mirrored, "the neighbour is the program's mirror image");
   assert.equal(r & 2, 2, "the neighbour counts as copied from the program");
 });
+
+// Copies that land one byte out of line, forwards or back to front, count as copies too.
+for (const [name, code, check] of [
+  ["a mirror copy shifted by one", "{{[.>{]", (prog, nb) => nb.subarray(0, PROG - 1).every((b, i) => b === prog[PROG - 2 - i])],
+  ["a forward copy shifted by one", "}[.>}]", (prog, nb) => nb.subarray(1).every((b, i) => b === prog[i])],
+]) {
+  test(`${name} counts as a copy`, () => {
+    const prog = new Uint8Array(PROG).fill(1);
+    for (let i = 0; i < code.length; i++) prog[i] = code.charCodeAt(i);
+    if (code.startsWith("}")) for (let i = 0; i < PROG; i++) prog[i] = i < code.length ? code.charCodeAt(i) : 1;
+    const data = new Uint8Array(2 * PROG); data.set(prog, 0);
+    for (let i = PROG; i < 2 * PROG; i++) data[i] = (i * 37 + 11) & 255 || 7;
+    const tape = new Uint8Array(2 * PROG), before = new Uint8Array(2 * PROG);
+    const r = interactPair(data, 0, 1, 8192, 48, tape, before);
+    assert.ok(check(prog, data.subarray(PROG)), "the neighbour holds the shifted copy");
+    assert.equal(r & 2, 2, "the neighbour counts as copied from the program");
+  });
+}
