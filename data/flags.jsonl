@@ -1,58 +1,56 @@
+{"epoch":1280,"id":"first-family","text":"For the first time, a family has at least 8 living members.","universe":0}
 {"epoch":2304,"id":"first-strain","text":"For the first time, at least 8 programs share the same code.","universe":0}
+{"epoch":24320,"id":"copies-jump","text":"Share of copies went from 2.04% to 19.0%.","universe":0}
 {"epoch":24320,"id":"entropy-jump","text":"High-order entropy went from 0.23 to 1.72 bits per byte.","universe":0}
+{"epoch":24320,"id":"families-change","text":"Families went from 4 to 100.","universe":0}
 {"epoch":24320,"id":"strains-change","text":"Strains went from 5 to 138.","universe":0}
-{"epoch":24320,"id":"first-family","text":"For the first time, a family has at least 8 living members.","universe":0}
 {"epoch":25600,"id":"entropy-jump","text":"High-order entropy went from 0.24 to 1.52 bits per byte.","universe":0}
 {"epoch":25600,"id":"steps-change","text":"Programs now run 2235 steps per encounter, up from 675.","universe":0}
+{"epoch":25600,"id":"new-leader","text":"A different family now leads: the one from cell 2970 (2.32% of the soup).","universe":0}
 {"epoch":25600,"id":"strains-change","text":"Strains went from 4 to 142.","universe":0}
-{"epoch":25856,"id":"copies-jump","text":"Share of copies went from 0.19% to 10.9%.","universe":0}
-{"epoch":26112,"id":"families-change","text":"Families went from 0 to 34.","universe":0}
-{"epoch":26368,"id":"new-leader","text":"A different family now leads: the one from cell 5078 (1.56% of the soup).","universe":0}
-{"epoch":28928,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 26775 to epoch 26783.","universe":0}
-{"epoch":29696,"id":"families-change","text":"Families went from 123 to 187.","universe":0}
 {"epoch":29696,"id":"strains-change","text":"Strains went from 515 to 303.","universe":0}
-{"epoch":30208,"id":"new-leader","text":"A different family now leads: the one from cell 1727 (14.4% of the soup).","universe":0}
-{"epoch":31488,"id":"families-change","text":"Families went from 179 to 270.","universe":0}
+{"epoch":30464,"id":"new-leader","text":"A different family now leads: the one from cell 6502 (29.7% of the soup).","universe":0}
+{"epoch":32512,"id":"new-leader","text":"A different family now leads: the one from cell 3643 (29.9% of the soup).","universe":0}
 {"epoch":34816,"id":"strains-change","text":"Strains went from 283 to 173.","universe":0}
-{"epoch":35328,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (15.1% of the soup).","universe":0}
-{"epoch":36096,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (14.8% of the soup).","universe":0}
-{"epoch":37632,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (14.7% of the soup).","universe":0}
-{"epoch":39424,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 29152 to epoch 29185.","universe":0}
-{"epoch":42240,"id":"new-leader","text":"A different family now leads: the one from cell 29633 (12.8% of the soup).","universe":0}
-{"epoch":48128,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 27387 to epoch 27420.","universe":0}
-{"epoch":58880,"id":"new-leader","text":"A different family now leads: the one from cell 27308 (12.5% of the soup).","universe":0}
-{"epoch":60928,"id":"new-leader","text":"A different family now leads: the one from cell 29633 (12.5% of the soup).","universe":0}
-{"epoch":61440,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (12.4% of the soup).","universe":0}
-{"epoch":64000,"id":"new-leader","text":"A different family now leads: the one from cell 27308 (19.4% of the soup).","universe":0}
+{"epoch":37632,"id":"new-leader","text":"A different family now leads: the one from cell 24764 (36.0% of the soup).","universe":0}
+{"epoch":40704,"id":"new-leader","text":"A different family now leads: the one from cell 3643 (42.1% of the soup).","universe":0}
+{"epoch":44288,"id":"new-leader","text":"A different family now leads: the one from cell 24764 (40.7% of the soup).","universe":0}
+{"epoch":50176,"id":"new-leader","text":"A different family now leads: the one from cell 8760 (39.4% of the soup).","universe":0}
+{"epoch":52480,"id":"new-leader","text":"A different family now leads: the one from cell 24764 (47.5% of the soup).","universe":0}
+{"epoch":53760,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 39416 to epoch 41545.","universe":0}
+{"epoch":54528,"id":"new-leader","text":"A different family now leads: the one from cell 8760 (53.5% of the soup).","universe":0}
+{"epoch":55808,"id":"new-leader","text":"A different family now leads: the one from cell 24764 (47.7% of the soup).","universe":0}
+{"epoch":56576,"id":"new-leader","text":"A different family now leads: the one from cell 24764 (45.2% of the soup).","universe":0}
+{"epoch":57088,"id":"new-leader","text":"A different family now leads: the one from cell 24764 (49.1% of the soup).","universe":0}
+{"epoch":58112,"id":"new-leader","text":"A different family now leads: the one from cell 24764 (51.4% of the soup).","universe":0}
+{"epoch":58880,"id":"new-leader","text":"A different family now leads: the one from cell 24764 (54.4% of the soup).","universe":0}
+{"epoch":71168,"id":"new-leader","text":"A different family now leads: the one from cell 8760 (42.7% of the soup).","universe":0}
+{"epoch":71680,"id":"new-leader","text":"A different family now leads: the one from cell 8760 (41.4% of the soup).","universe":0}
+{"epoch":73472,"id":"new-leader","text":"A different family now leads: the one from cell 8760 (52.3% of the soup).","universe":0}
+{"epoch":78848,"id":"new-leader","text":"A different family now leads: the one from cell 6502 (51.3% of the soup).","universe":0}
+{"epoch":79616,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 42479 to epoch 66992.","universe":0}
+{"epoch":80640,"id":"new-leader","text":"A different family now leads: the one from cell 6502 (46.1% of the soup).","universe":0}
 {"epoch":81152,"id":"strains-change","text":"Strains went from 154 to 100.","universe":0}
-{"epoch":83968,"id":"new-leader","text":"A different family now leads: the one from cell 1727 (15.0% of the soup).","universe":0}
+{"epoch":81408,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 42479 to epoch 66992.","universe":0}
+{"epoch":81664,"id":"new-leader","text":"A different family now leads: the one from cell 6502 (47.6% of the soup).","universe":0}
+{"epoch":82944,"id":"new-leader","text":"A different family now leads: the one from cell 6502 (54.3% of the soup).","universe":0}
+{"epoch":84992,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 70222 to epoch 71832.","universe":0}
 {"epoch":89600,"id":"strains-change","text":"Strains went from 98 to 149.","universe":0}
 {"epoch":102656,"id":"strains-change","text":"Strains went from 157 to 99.","universe":0}
 {"epoch":107264,"id":"strains-change","text":"Strains went from 71 to 120.","universe":0}
-{"epoch":110336,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (15.4% of the soup).","universe":0}
-{"epoch":121600,"id":"new-leader","text":"A different family now leads: the one from cell 1727 (18.9% of the soup).","universe":0}
-{"epoch":123904,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (19.0% of the soup).","universe":0}
+{"epoch":122880,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 71832 to epoch 102985.","universe":0}
 {"epoch":125184,"id":"strains-change","text":"Strains went from 175 to 114.","universe":0}
-{"epoch":128512,"id":"new-leader","text":"A different family now leads: the one from cell 1727 (18.2% of the soup).","universe":0}
-{"epoch":128768,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 29185 to epoch 34916.","universe":0}
-{"epoch":130560,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (22.5% of the soup).","universe":0}
-{"epoch":132608,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 34916 to epoch 35125.","universe":0}
+{"epoch":128000,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 102985 to epoch 104866.","universe":0}
 {"epoch":137472,"id":"strains-change","text":"Strains went from 109 to 170.","universe":0}
-{"epoch":137984,"id":"new-leader","text":"A different family now leads: the one from cell 27308 (19.3% of the soup).","universe":0}
-{"epoch":140032,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (20.4% of the soup).","universe":0}
-{"epoch":141824,"id":"new-leader","text":"A different family now leads: the one from cell 27308 (19.7% of the soup).","universe":0}
 {"epoch":143360,"id":"strains-change","text":"Strains went from 142 to 89.","universe":0}
 {"epoch":144640,"id":"strains-change","text":"Strains went from 130 to 79.","universe":0}
-{"epoch":145152,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (23.6% of the soup).","universe":0}
-{"epoch":146432,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (26.2% of the soup).","universe":0}
 {"epoch":147456,"id":"strains-change","text":"Strains went from 78 to 121.","universe":0}
 {"epoch":147968,"id":"strains-change","text":"Strains went from 98 to 151.","universe":0}
-{"epoch":148224,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (29.2% of the soup).","universe":0}
-{"epoch":149248,"id":"new-leader","text":"A different family now leads: the one from cell 20264 (34.6% of the soup).","universe":0}
 {"epoch":151296,"id":"strains-change","text":"Strains went from 123 to 188.","universe":0}
 {"epoch":170240,"id":"strains-change","text":"Strains went from 110 to 183.","universe":0}
 {"epoch":193536,"id":"strains-change","text":"Strains went from 117 to 177.","universe":0}
 {"epoch":194048,"id":"strains-change","text":"Strains went from 104 to 164.","universe":0}
+{"epoch":218368,"id":"new-ancestor","text":"The largest family's last common ancestor moved from epoch 104866 to epoch 141932.","universe":0}
 {"epoch":238848,"id":"strains-change","text":"Strains went from 112 to 180.","universe":0}
 {"epoch":244480,"id":"strains-change","text":"Strains went from 168 to 104.","universe":0}
 {"epoch":255744,"id":"strains-change","text":"Strains went from 96 to 158.","universe":0}
