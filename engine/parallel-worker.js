@@ -3,7 +3,7 @@ import { workerData } from "node:worker_threads";
 import { interactPair, TAPE } from "./bff.js";
 
 const { data, pairs, steps, copied, control, maxSteps, copyThreshold, chunk } = workerData;
-const tape = new Uint8Array(TAPE), before = new Uint8Array(TAPE);
+const tape = new Uint8Array(TAPE), from = new Uint8Array(TAPE);
 let gen = workerData.gen;
 
 for (;;) {
@@ -15,7 +15,7 @@ for (;;) {
     if (start >= P) break;
     const end = Math.min(P, start + chunk);
     for (let k = start; k < end; k++) {
-      const r = interactPair(data, pairs[2 * k], pairs[2 * k + 1], maxSteps, copyThreshold, tape, before);
+      const r = interactPair(data, pairs[2 * k], pairs[2 * k + 1], maxSteps, copyThreshold, tape, from);
       steps[k] = r >>> 2; copied[k] = r & 3;
     }
   }

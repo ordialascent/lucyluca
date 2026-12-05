@@ -62,6 +62,46 @@ export function run(t, maxSteps) {
   return steps;
 }
 
+// The same interpreter, also keeping track of where every byte came from: from[i] says which
+// program (0 = first half, 1 = second half) the byte at i was copied from, following it through
+// every copy instruction (. and ,), wherever and in whatever order it lands. A byte changed by
+// + or - is new (MADE). The bytes come out exactly as run() leaves them (a test checks this).
+export const MADE = 2;
+export function runTraced(t, maxSteps, from) {
+  let ip = 0, h0 = 0, h1 = 0, steps = 0;
+  while (ip < TAPE && steps < maxSteps) {
+    steps++;
+    switch (t[ip]) {
+      case 60: h0 = (h0 + 127) & 127; break;          // <  head0 left
+      case 62: h0 = (h0 + 1) & 127; break;            // >  head0 right
+      case 123: h1 = (h1 + 127) & 127; break;         // {  head1 left
+      case 125: h1 = (h1 + 1) & 127; break;           // }  head1 right
+      case 45: t[h0] = (t[h0] + 255) & 255; from[h0] = MADE; break;    // -  decrement at head0
+      case 43: t[h0] = (t[h0] + 1) & 255; from[h0] = MADE; break;      // +  increment at head0
+      case 46: t[h1] = t[h0]; from[h1] = from[h0]; break;                  // .  copy head0 -> head1
+      case 44: t[h0] = t[h1]; from[h0] = from[h1]; break;                  // ,  copy head1 -> head0
+      case 91:                                        // [  jump past matching ] if zero
+        if (t[h0] === 0) {
+          let d = 1, j = ip + 1;
+          for (; j < TAPE; j++) { const c = t[j]; if (c === 91) d++; else if (c === 93 && --d === 0) break; }
+          if (j >= TAPE) return steps;                // unmatched: halt
+          ip = j;
+        }
+        break;
+      case 93:                                        // ]  jump back to matching [ if non-zero
+        if (t[h0] !== 0) {
+          let d = 1, j = ip - 1;
+          for (; j >= 0; j--) { const c = t[j]; if (c === 93) d++; else if (c === 91 && --d === 0) break; }
+          if (j < 0) return steps;
+          ip = j;
+        }
+        break;
+    }
+    ip++;
+  }
+  return steps;
+}
+
 // The same interpreter, one step at a time, for watching a run (the site's "Run it"). It is never
 // used by the world itself; a test checks it gives exactly what run() gives.
 export class Stepper {
@@ -106,41 +146,21 @@ export class Stepper {
 
 // One interaction: programs a and b are joined into a tape, run, and split back into `data`.
 // Returns (steps << 2) | copied, where copied bit 0 means a became a copy of b, bit 1 the reverse.
-// Pure apart from writing a's and b's bytes, so disjoint pairs can run in any order or in parallel.
-export function interactPair(data, a, b, maxSteps, copyThreshold, tape, before) {
+// A program counts as a copy of its partner when at least `copyThreshold` of its 64 bytes were
+// copied over from the partner by copy instructions: forwards, back to front, shifted or reordered.
+// `from` is scratch space for the tracing. Pure apart from writing a's and b's bytes, so disjoint
+// pairs can run in any order or in parallel.
+export function interactPair(data, a, b, maxSteps, copyThreshold, tape, from) {
   const oa = a * PROG, ob = b * PROG;
   tape.set(data.subarray(oa, oa + PROG), 0);
   tape.set(data.subarray(ob, ob + PROG), PROG);
-  before.set(tape);
-  const steps = run(tape, maxSteps);
+  from.fill(0, 0, PROG); from.fill(1, PROG, TAPE);
+  const steps = runTraced(tape, maxSteps, from);
   data.set(tape.subarray(0, PROG), oa);
   data.set(tape.subarray(PROG), ob);
-  return steps * 4 + (copiedFrom(tape, 0, before, PROG, copyThreshold) ? 1 : 0)
-    + (copiedFrom(tape, PROG, before, 0, copyThreshold) ? 2 : 0);
-}
-
-// A copy may also be written back to front (a mirror image), and either kind may land one byte
-// out of line (shifted by one place): all of these count the same way.
-function copiedFrom(tape, off, before, otherOff, threshold) {
-  let changed = 0, sameSelf = 0;
-  let fwd = 0, fwdL = 0, fwdR = 0, mir = 0, mirL = 0, mirR = 0;
-  const last = otherOff + PROG - 1;
-  for (let i = 0; i < PROG; i++) {
-    const v = tape[off + i];
-    if (v !== before[off + i]) changed++; else sameSelf++;
-    if (v === before[otherOff + i]) fwd++;
-    if (v === before[last - i]) mir++;
-    if (i > 0) {
-      if (v === before[otherOff + i - 1]) fwdR++;
-      if (v === before[last - i + 1]) mirR++;
-    }
-    if (i < PROG - 1) {
-      if (v === before[otherOff + i + 1]) fwdL++;
-      if (v === before[last - i - 1]) mirL++;
-    }
-  }
-  const best = Math.max(fwd, fwdL, fwdR, mir, mirL, mirR);
-  return changed > 0 && best >= threshold && best > sameSelf;
+  let fromB = 0, fromA = 0;
+  for (let i = 0; i < PROG; i++) { if (from[i] === 1) fromB++; if (from[PROG + i] === 0) fromA++; }
+  return steps * 4 + (fromB >= copyThreshold ? 1 : 0) + (fromA >= copyThreshold ? 2 : 0);
 }
 
 // ---------- family tree ----------
@@ -204,7 +224,7 @@ export class Soup {
     this.order = new Int32Array(this.N);
     this.taken = new Int32Array(this.N).fill(-1);
     this.tape = new Uint8Array(TAPE);
-    this.before = new Uint8Array(TAPE);
+    this.from = new Uint8Array(TAPE);
     this.stats = { interactions: 0, steps: 0, copyEvents: 0 };
   }
 
@@ -252,9 +272,9 @@ export class Soup {
 
   // Runs pairs 0..P-1 on this thread. Replaced by a parallel runner in Node (see engine/parallel.js).
   runPairs(P) {
-    const { data, pairs, pairSteps, pairCopied, tape, before, params } = this;
+    const { data, pairs, pairSteps, pairCopied, tape, from, params } = this;
     for (let k = 0; k < P; k++) {
-      const r = interactPair(data, pairs[2 * k], pairs[2 * k + 1], params.maxSteps, params.copyThreshold, tape, before);
+      const r = interactPair(data, pairs[2 * k], pairs[2 * k + 1], params.maxSteps, params.copyThreshold, tape, from);
       pairSteps[k] = r >>> 2; pairCopied[k] = r & 3;
     }
   }
@@ -263,8 +283,7 @@ export class Soup {
   // by a copy, onCompact(remap) after the tree is compacted (old node id -> new id, or -1).
   // They only watch; the simulation never depends on them.
 
-  // Lineage: if a half changed and now mostly matches its partner's old content
-  // (and matches that better than its own old content), it was overwritten by a copy.
+  // Lineage: a half that was mostly copied over from its partner (see interactPair) joins its family.
   record(a, b, steps, copied) {
     this.act[a] = this.act[b] = Math.min(steps, 65535);
     this.stats.interactions++;
