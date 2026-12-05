@@ -12,7 +12,7 @@ import zlib from "node:zlib";
 import { Soup } from "../engine/bff.js";
 import { decode } from "../engine/checkpoint.js";
 import { attachParallel } from "../engine/parallel.js";
-import { cellCodes, colourise, ChunkWriter } from "../engine/stream.js";
+import { cellCodes, colourise, ChunkWriter, watchFamilies } from "../engine/stream.js";
 import { universeAt } from "../engine/clock.js";
 import { encodePNG } from "./png.js";
 
@@ -40,7 +40,7 @@ if (base !== undefined) {
   flashed = d.header.flashed || [];
 } else soup = Soup.fresh(world.universes[0].params);
 let parallel = attachParallel(soup);
-soup.onCopy = (c) => flashed.push(c);
+watchFamilies(soup, (c) => flashed.push(c));
 const step = () => {
   flashed = [];
   soup.step();
