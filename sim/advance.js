@@ -21,7 +21,7 @@ import { encode, decode } from "../engine/checkpoint.js";
 import { attachParallel } from "../engine/parallel.js";
 import { familyCensus } from "../engine/families.js";
 import { strainCensus } from "../engine/strains.js";
-import { cellCodes, ChunkWriter } from "../engine/stream.js";
+import { cellCodes, ChunkWriter, watchFamilies } from "../engine/stream.js";
 import { epochAt, chunkOf } from "../engine/clock.js";
 import { detect, HISTORY } from "./detect.js";
 import { updateLineage } from "./lineage.js";
@@ -83,9 +83,9 @@ if (fs.existsSync(frontierPath)) {
   console.log(`Starting the world from seed ${world.universes[0].params.seed}`);
 }
 let parallel = attachParallel(soup, args.threads ? Number(args.threads) : undefined);
-// Cells that received a copy in the last epoch, drawn as a brief flash. Watching only.
+// Cells another family took over in the last epoch, drawn as a brief flash. Watching only.
 let flashed = resume;
-const watch = () => { soup.onCopy = (cell) => flashed.push(cell); };
+const watch = () => watchFamilies(soup, (cell) => flashed.push(cell));
 watch();
 const checkpoints = () => fs.readdirSync(dirs.ckpt).filter((f) => f.endsWith(".bin.gz")).map((f) => parseInt(f, 10)).sort((a, b) => a - b);
 

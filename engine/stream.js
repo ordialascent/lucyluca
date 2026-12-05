@@ -4,8 +4,11 @@
 // Each cell of the picture is one byte:
 //   0..62    a program that belongs to no family: grey grain, fixed for each lineage, so it
 //            only changes where a program is overwritten
-//   63       a copy was made into this cell in this epoch (a brief flash)
-//   64..255  a family member: its family colour, in 192 hue steps
+//   63       this cell was taken over by another family in this epoch (a brief flash)
+//   64..255  a family member: its family's colour, in 192 hue steps, with a fixed per-cell grain
+// Copies inside a family are far too frequent to draw one by one (most cells are overwritten
+// every few epochs), so the picture shows which family holds each cell, and flashes where a
+// family takes a cell from another.
 //
 // A chunk covers `count` consecutive epochs starting at `from`. Frame 0 is the whole picture at
 // `from`; every later frame lists only the cells that changed since the frame before.
@@ -17,16 +20,28 @@
 const VERSION = 1;
 export const FAMILY_MIN = 8;          // smaller groups are drawn as grain, as in the snapshots
 
-// flashed: optional list of cells that received a copy in the last epoch.
+// flashed: optional list of cells taken over by another family in the last epoch (see watchFamilies).
 export function cellCodes(soup, out = new Uint8Array(soup.N), flashed = null) {
-  const fam = soup.familySizes(), t = soup.tree, { node, N } = soup;
+  const fam = soup.familySizes(), t = soup.tree, { node, N } = soup, M = t.size;
+  const rootHue = new Float32Array(M);
+  for (let n = 0; n < M; n++) rootHue[n] = t.parent[n] < 0 ? t.hue[n] : rootHue[t.parent[n]];
   for (let i = 0; i < N; i++) {
-    const h = t.hue[node[i]];
-    if (fam[i] >= FAMILY_MIN) out[i] = 64 + Math.min(191, ((h % 360) / 360 * 192) | 0);
-    else out[i] = grain(h);
+    if (fam[i] >= FAMILY_MIN) out[i] = 64 + (((((rootHue[node[i]] % 360) / 360) * 192) | 0) + TEXTURE[i % TEXTURE.length] + 192) % 192;
+    else out[i] = grain(t.hue[node[i]]);
   }
   if (flashed) for (const i of flashed) out[i] = 63;
   return out;
+}
+// A fixed grain over the family colours, one or two hue steps either way, so a field of one
+// family still reads as a living surface.
+const TEXTURE = Int8Array.from({ length: 4099 }, (_, i) => { let x = Math.imul(i ^ 0x9e3779b9, 0x45d9f3b); x ^= x >>> 15; return ((x >>> 0) % 5) - 2; });
+
+// Watches copies and calls flash(cell) when a copy moves a cell into another family.
+export function watchFamilies(soup, flash) {
+  const t = soup.tree, M = t.size, rootHue = new Float32Array(M), fam = new Float32Array(soup.N);
+  for (let n = 0; n < M; n++) rootHue[n] = t.parent[n] < 0 ? t.hue[n] : rootHue[t.parent[n]];
+  for (let i = 0; i < soup.N; i++) fam[i] = rootHue[soup.node[i]];
+  soup.onCopy = (cell, from) => { if (fam[cell] !== fam[from]) flash(cell); fam[cell] = fam[from]; };
 }
 const F32 = new Float32Array(1), U32 = new Uint32Array(F32.buffer);
 function grain(h) {
