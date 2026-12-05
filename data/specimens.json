@@ -11,10 +11,10 @@
     },
     {
       "strain": "a0e1324c",
-      "code": "5900b50000413f9db05b5e4aade5d95f65a90f186a75ff820b2c3c7d5eefde5d587d3c2c207e1dcd551f9785c8ab0941c9cd4e5b056a1e6f9d00417000000000",
+      "code": "26000000fa00fb1665b8a2da50854a5ba5632a6363db4344e11cf59eaeb7a58935a2442c3c7de365d95dd27d3c482cdaf35bb25cd78196499e87fa400e000000",
       "name": "Tamsin",
-      "line": "leaves its own kind alone",
-      "text": "The second-largest strain, and nothing like Mira. Its loop copies in the other order and gives up after about a hundred steps. A random neighbour keeps most of its bytes, with a handful of Tamsin’s mixed in.\n\nWhen two Tamsins meet, neither changes at all. How it holds on to so much of the soup is a puzzle worth following.",
+      "line": "copies itself in a mirror, one byte off",
+      "text": "For much of its life the second-largest strain, though now and then it drops out of the top five for hours. Like Mira, it copies itself back to front. But its copy lands one byte out of line, shifted by one place. Run first against a random neighbour, it turns it into another Tamsin about 8 times in 10.\n\nWhen two Tamsins meet, neither changes at all. When the neighbour runs first, it is Tamsin that gets changed, almost every time.",
       "since": 76800
     },
     {
